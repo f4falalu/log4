@@ -55,12 +55,10 @@ export function useAbility({ workspaceId }: UseAbilityOptions): AbilityState {
   // (handles both old text-column RPCs returning 'owner' and new role_id-based RPCs returning 'admin')
   const isAdmin = role === 'admin' || role === 'owner';
 
-  // If permission fetch failed, treat as "still loading" — never deny on error
-  const hasError = roleError || permissionsError;
-  const isLoading = roleLoading || permissionsLoading || hasError;
+  const isLoading = roleLoading || permissionsLoading;
 
   const can = (permission: Permission): boolean => {
-    if (isLoading) return false; // callers should check isLoading first
+    if (isLoading) return false;
     if (isAdmin) return true;
     return permissionSet.has(permission);
   };
