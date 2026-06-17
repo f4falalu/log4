@@ -260,10 +260,12 @@ export function InvoiceDetailPanel({ invoice, onClose, onEdit }: InvoiceDetailPa
             Dispatch to FleetOps
           </Button>
         )}
-        <Button variant="outline" className="w-full" onClick={onEdit}>
-          <Edit className="h-4 w-4 mr-2" />
-          Edit Invoice
-        </Button>
+        {onEdit && (
+          <Button variant="outline" className="w-full" onClick={onEdit}>
+            <Edit className="h-4 w-4 mr-2" />
+            Edit Invoice
+          </Button>
+        )}
       </div>
 
       {/* Packaging dialog */}

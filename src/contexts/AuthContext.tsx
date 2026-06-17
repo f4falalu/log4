@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useMemo, useCallback, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 
@@ -24,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     // Set up auth state listener FIRST
@@ -32,6 +34,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
+
+        // Keep cached, workspace-scoped data in sync with the auth lifecycle.
+        // - SIGNED_OUT: drop everything so the next user on this browser never
+        //   inherits the previous user's workspaces/data.
+        // - SIGNED_IN / TOKEN_REFRESHED: the session token is now attached to
+        //   requests, so force a fresh get_my_workspaces. This repairs the
+        //   fresh-login race where the workspaces query could resolve empty
+        //   before the token was available and then stay cached as empty.
+        if (event === 'SIGNED_OUT') {
+          queryClient.clear();
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          queryClient.invalidateQueries({ queryKey: ['my-workspaces'] });
+        }
       }
     );
 
@@ -43,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [queryClient]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({

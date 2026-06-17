@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { formatCurrency } from '@/lib/formatCurrency';
 import type { Item } from '@/types/items';
 import { useDeleteItem } from '@/hooks/useItems';
+import { useAbilityContext } from '@/rbac';
 import { ItemCategoryBadge } from './ItemCategoryBadge';
 
 interface ItemsListViewProps {
@@ -39,6 +40,8 @@ export function ItemsListView({
   totalItems,
   onPageChange,
 }: ItemsListViewProps) {
+  const { can } = useAbilityContext();
+  const canManage = can('item.manage');
   const deleteItem = useDeleteItem();
 
   const formatDate = (dateString?: string) => {
@@ -178,24 +181,28 @@ export function ItemsListView({
                       <Eye className="h-4 w-4 mr-2" />
                       View Details
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={(e) => {
-                      e.stopPropagation();
-                      onEdit(item);
-                    }}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(item);
-                      }}
-                    >
-                      <Trash className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
+                    {canManage && (
+                      <>
+                        <DropdownMenuItem onClick={(e) => {
+                          e.stopPropagation();
+                          onEdit(item);
+                        }}>
+                          <Edit className="h-4 w-4 mr-2" />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(item);
+                          }}
+                        >
+                          <Trash className="h-4 w-4 mr-2" />
+                          Delete
+                        </DropdownMenuItem>
+                      </>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />

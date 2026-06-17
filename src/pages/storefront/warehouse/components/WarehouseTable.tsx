@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { Warehouse } from '@/types/warehouse';
 import { useDeleteWarehouse } from '@/hooks/useWarehouses';
+import { useAbilityContext } from '@/rbac';
 
 interface WarehouseTableProps {
   warehouses: Warehouse[];
@@ -49,6 +50,8 @@ export function WarehouseTable({
   onPageChange,
   pageSize = 50,
 }: WarehouseTableProps) {
+  const { can } = useAbilityContext();
+  const canAdjust = can('inventory.adjust');
   const deleteWarehouse = useDeleteWarehouse();
 
   const handleDelete = (warehouse: Warehouse) => {
@@ -228,24 +231,28 @@ export function WarehouseTable({
                           <Eye className="h-4 w-4 mr-2" />
                           View Details
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={(e) => {
-                          e.stopPropagation();
-                          onEdit(warehouse);
-                        }}>
-                          <Edit className="h-4 w-4 mr-2" />
-                          Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(warehouse);
-                          }}
-                        >
-                          <Trash className="h-4 w-4 mr-2" />
-                          Delete
-                        </DropdownMenuItem>
+                        {canAdjust && (
+                          <>
+                            <DropdownMenuItem onClick={(e) => {
+                              e.stopPropagation();
+                              onEdit(warehouse);
+                            }}>
+                              <Edit className="h-4 w-4 mr-2" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(warehouse);
+                              }}
+                            >
+                              <Trash className="h-4 w-4 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

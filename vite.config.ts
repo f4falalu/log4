@@ -126,6 +126,8 @@ export default defineConfig(({ mode }) => ({
   build: {
     // Target modern browsers (ES2020) to avoid transpiling to older, bulkier ES5 code
     target: 'es2020',
+    // Disable modulepreload polyfill to avoid inline script that violates CSP script-src 'self'
+    modulePreload: { polyfill: false },
     rollupOptions: {
       output: {
         manualChunks: (id) => {

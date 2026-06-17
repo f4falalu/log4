@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { Plus, Search, Filter, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,6 +46,8 @@ export function RequisitionsHeader({
   activeFiltersCount,
   onClearFilters,
 }: RequisitionsHeaderProps) {
+  const { can } = useAbilityContext();
+  const canWrite = can('requisitions.write');
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   return (
@@ -54,10 +57,12 @@ export function RequisitionsHeader({
         <div>
           <h1 className="text-xl font-semibold">Requisitions</h1>
         </div>
-        <Button onClick={onNewRequisition}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Requisition
-        </Button>
+        {canWrite && (
+          <Button onClick={onNewRequisition}>
+            <Plus className="h-4 w-4 mr-2" />
+            New Requisition
+          </Button>
+        )}
       </div>
 
       {/* Row 2: Filters */}

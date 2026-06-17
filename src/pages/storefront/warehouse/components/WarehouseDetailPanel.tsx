@@ -20,7 +20,7 @@ import { useNodeInventory } from '@/hooks/useWarehouseInventory';
 interface WarehouseDetailPanelProps {
   warehouse: Warehouse;
   onClose: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onSelectWarehouse?: (id: string) => void;
   onAddStore?: (parentId: string) => void;
 }
@@ -717,12 +717,14 @@ export function WarehouseDetailPanel({ warehouse, onClose, onEdit, onSelectWareh
       </ScrollArea>
 
       {/* Footer Actions */}
-      <div className="flex-shrink-0 p-4 border-t">
-        <Button onClick={onEdit} className="w-full">
-          <Edit className="h-4 w-4 mr-2" />
-          {warehouse.parent_id ? 'Edit Store' : 'Edit Warehouse'}
-        </Button>
-      </div>
+      {onEdit && (
+        <div className="flex-shrink-0 p-4 border-t">
+          <Button onClick={onEdit} className="w-full">
+            <Edit className="h-4 w-4 mr-2" />
+            {warehouse.parent_id ? 'Edit Store' : 'Edit Warehouse'}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

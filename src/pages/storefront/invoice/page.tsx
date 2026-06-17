@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Plus, Search, FileText, CheckCircle, Package, Truck, Check, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,9 @@ const STATUS_ICONS: Record<InvoiceStatus, React.ComponentType<{ className?: stri
 };
 
 export default function InvoicePage() {
+  const { can } = useAbilityContext();
+  const canProcess = can('invoice.process');
+
   // Filters state
   const [filters, setFilters] = useState<InvoiceFilters>({});
   const [searchTerm, setSearchTerm] = useState('');
@@ -111,10 +115,12 @@ export default function InvoicePage() {
                 Manage delivery invoices and packaging
               </p>
             </div>
-            <Button onClick={() => setIsWizardOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              New Invoice
-            </Button>
+            {canProcess && (
+              <Button onClick={() => setIsWizardOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" />
+                New Invoice
+              </Button>
+            )}
           </div>
 
           {/* Stats Cards */}
@@ -266,10 +272,10 @@ export default function InvoicePage() {
           <InvoiceDetailPanel
             invoice={selectedInvoice}
             onClose={handleCloseDetail}
-            onEdit={() => {
+            onEdit={canProcess ? () => {
               setEditingInvoice(selectedInvoice);
               setIsWizardOpen(true);
-            }}
+            } : undefined}
           />
         )}
       </div>

@@ -45,7 +45,7 @@ const serviceTypeLabels: Record<string, string> = {
 
 interface ServiceAreaTableProps {
   onViewDetail: (sa: ServiceArea) => void;
-  onEdit: (sa: ServiceArea) => void;
+  onEdit?: (sa: ServiceArea) => void;
 }
 
 export function ServiceAreaTable({ onViewDetail, onEdit }: ServiceAreaTableProps) {
@@ -168,15 +168,19 @@ export function ServiceAreaTable({ onViewDetail, onEdit }: ServiceAreaTableProps
                         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onViewDetail(sa); }}>
                           <Eye className="mr-2 h-4 w-4" /> View
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(sa); }}>
-                          <Pencil className="mr-2 h-4 w-4" /> Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onClick={(e) => { e.stopPropagation(); handleDelete(sa.id); }}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" /> Delete
-                        </DropdownMenuItem>
+                        {onEdit && (
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(sa); }}>
+                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                          </DropdownMenuItem>
+                        )}
+                        {onEdit && (
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={(e) => { e.stopPropagation(); handleDelete(sa.id); }}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

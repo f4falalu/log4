@@ -75,7 +75,7 @@ interface UnifiedHeaderProps {
   availablePrograms?: string[];
   availableZones?: string[];
 
-  onNewSchedule: () => void;
+  onNewSchedule?: () => void;
   onExport?: () => void;
   scheduleCount?: number;
 }
@@ -421,10 +421,12 @@ export function UnifiedHeader({
               Export PDF
             </Button>
           )}
-          <Button onClick={onNewSchedule} size="sm" className="gap-2">
-            <Plus className="h-4 w-4" />
-            New Schedule
-          </Button>
+          {onNewSchedule && (
+            <Button onClick={onNewSchedule} size="sm" className="gap-2">
+              <Plus className="h-4 w-4" />
+              New Schedule
+            </Button>
+          )}
         </div>
       </div>
 

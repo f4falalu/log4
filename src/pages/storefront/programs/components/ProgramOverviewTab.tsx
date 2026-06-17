@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { Plus, Search, Filter, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,8 @@ import { ProgramDetailDialog } from './ProgramDetailDialog';
 import type { Program } from '@/types/program';
 
 export function ProgramOverviewTab() {
+  const { can } = useAbilityContext();
+  const canManage = can('program.manage');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [fundingSourceFilter, setFundingSourceFilter] = useState<string>('');
@@ -110,15 +113,17 @@ export function ProgramOverviewTab() {
         </div>
 
         {/* Add Program Button */}
-        <Button
-          onClick={() => {
-            setEditingProgram(undefined);
-            setIsFormOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          New Program
-        </Button>
+        {canManage && (
+          <Button
+            onClick={() => {
+              setEditingProgram(undefined);
+              setIsFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            New Program
+          </Button>
+        )}
       </div>
 
       {/* Active Filters */}
@@ -173,7 +178,7 @@ export function ProgramOverviewTab() {
               ? 'No programs match your filters'
               : 'No programs yet. Create your first program to get started.'}
           </p>
-          {activeFiltersCount === 0 && (
+          {activeFiltersCount === 0 && canManage && (
             <Button
               className="mt-4"
               onClick={() => {

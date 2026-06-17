@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { Plus, TableIcon, Map } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -14,6 +15,8 @@ import { SandboxRouteBuilder } from './routes/SandboxRouteBuilder';
 type ViewMode = 'table' | 'map';
 
 export function RouteManagementTabContent() {
+  const { can } = useAbilityContext();
+  const canManage = can('zone.manage');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detailRoute, setDetailRoute] = useState<Route | null>(null);
   const [editRoute, setEditRoute] = useState<Route | null>(null);
@@ -43,10 +46,12 @@ export function RouteManagementTabContent() {
               <Map className="h-4 w-4" />
             </ToggleGroupItem>
           </ToggleGroup>
-          <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            New Route
-          </Button>
+          {canManage && (
+            <Button onClick={() => setIsCreateOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              New Route
+            </Button>
+          )}
         </div>
       </div>
 
@@ -55,7 +60,7 @@ export function RouteManagementTabContent() {
 
       {/* Content */}
       {viewMode === 'table' ? (
-        <RouteTable onViewDetail={setDetailRoute} onEdit={setEditRoute} />
+        <RouteTable onViewDetail={setDetailRoute} onEdit={canManage ? setEditRoute : undefined} />
       ) : (
         <RouteMapView onRouteClick={setDetailRoute} />
       )}

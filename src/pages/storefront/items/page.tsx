@@ -34,6 +34,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useItems, useItemsStats } from '@/hooks/useItems';
+import { useAbilityContext } from '@/rbac';
 import type { Item, ItemCategory, ItemFilters, ItemProgram } from '@/types/items';
 import { ITEM_CATEGORIES } from '@/types/items';
 import { useProgrammeCategories } from '@/hooks/useProgrammeCategories';
@@ -47,6 +48,9 @@ import { UploadItemsDialog } from './components/UploadItemsDialog';
 type ViewMode = 'table' | 'cards' | 'list';
 
 export default function ItemsPage() {
+  const { can } = useAbilityContext();
+  const canManage = can('item.manage');
+
   // View mode state
   const [viewMode, setViewMode] = useState<ViewMode>('table');
 
@@ -169,16 +173,18 @@ export default function ItemsPage() {
                 Manage inventory and stock information
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setIsUploadOpen(true)}>
-                <Upload className="h-4 w-4 mr-2" />
-                Upload Items
-              </Button>
-              <Button onClick={handleCreate}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Item
-              </Button>
-            </div>
+            {canManage && (
+              <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => setIsUploadOpen(true)}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload Items
+                </Button>
+                <Button onClick={handleCreate}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Item
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Stats Cards */}
@@ -522,7 +528,7 @@ export default function ItemsPage() {
           <ItemDetailPanel
             item={selectedItem}
             onClose={handleCloseDetail}
-            onEdit={() => handleEdit(selectedItem)}
+            onEdit={canManage ? () => handleEdit(selectedItem) : undefined}
           />
         )}
       </div>

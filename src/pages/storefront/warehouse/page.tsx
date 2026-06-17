@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { Plus, Search, Warehouse as WarehouseIcon, MapPin, Package, TrendingUp, List, GitBranch, ArrowLeftRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +18,10 @@ import { TransferDetailPanel } from './components/TransferDetailPanel';
 import { TransferFormDialog } from './components/TransferFormDialog';
 
 export default function WarehousePage() {
+  const { can } = useAbilityContext();
+  const canAdjust = can('inventory.adjust');
+  const canTransfer = can('inventory.transfer');
+
   // Main tab
   const [activeTab, setActiveTab] = useState<'warehouses' | 'transfers'>('warehouses');
 
@@ -149,16 +154,18 @@ export default function WarehousePage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {activeTab === 'transfers' && (
+              {activeTab === 'transfers' && canTransfer && (
                 <Button variant="outline" onClick={() => setIsTransferFormOpen(true)}>
                   <ArrowLeftRight className="h-4 w-4 mr-2" />
                   New Transfer
                 </Button>
               )}
-              <Button onClick={handleCreate}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Warehouse
-              </Button>
+              {canAdjust && (
+                <Button onClick={handleCreate}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Warehouse
+                </Button>
+              )}
             </div>
           </div>
 
@@ -313,8 +320,8 @@ export default function WarehousePage() {
               />
             ) : (
               <WarehouseTreeView
-                onAddChild={handleAddChild}
-                onEdit={handleEdit}
+                onAddChild={canAdjust ? handleAddChild : undefined}
+                onEdit={canAdjust ? handleEdit : undefined}
                 onSelect={handleWarehouseClick}
                 selectedWarehouseId={selectedWarehouse?.id}
                 searchTerm={searchTerm}
@@ -344,9 +351,9 @@ export default function WarehousePage() {
           <WarehouseDetailPanel
             warehouse={selectedWarehouse}
             onClose={handleCloseDetail}
-            onEdit={() => handleEdit(selectedWarehouse)}
+            onEdit={canAdjust ? () => handleEdit(selectedWarehouse) : undefined}
             onSelectWarehouse={handleSelectWarehouseById}
-            onAddStore={handleAddChild}
+            onAddStore={canAdjust ? handleAddChild : undefined}
           />
         )}
 

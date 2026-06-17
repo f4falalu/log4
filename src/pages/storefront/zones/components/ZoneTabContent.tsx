@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useAbilityContext } from '@/rbac';
 import {
   Plus, Layers, Building2, MapPin, LayoutGrid, Map as MapIcon,
   ChevronDown, ChevronRight, Bot, User2,
@@ -99,6 +100,8 @@ function formatDate(iso: string | null): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function ZoneTabContent() {
+  const { can } = useAbilityContext();
+  const canManage = can('zone.manage');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedZone, setSelectedZone] = useState<OperationalZone | null>(null);
   const [zoneToEdit, setZoneToEdit] = useState<OperationalZone | null>(null);
@@ -163,10 +166,12 @@ export function ZoneTabContent() {
               <MapIcon className="h-4 w-4" />
             </ToggleGroupItem>
           </ToggleGroup>
-          <Button onClick={() => setIsCreateDialogOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Create Zone
-          </Button>
+          {canManage && (
+            <Button onClick={() => setIsCreateDialogOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create Zone
+            </Button>
+          )}
         </div>
       </div>
 
@@ -241,10 +246,12 @@ export function ZoneTabContent() {
                 <p className="text-muted-foreground text-center mb-4">
                   Create your first zone to organize your operations
                 </p>
-                <Button onClick={() => setIsCreateDialogOpen(true)}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Create Zone
-                </Button>
+                {canManage && (
+                  <Button onClick={() => setIsCreateDialogOpen(true)}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Create Zone
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : (

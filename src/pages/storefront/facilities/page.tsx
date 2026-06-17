@@ -45,9 +45,13 @@ import { useStates } from '@/hooks/useAdminUnits';
 import { PaginationControls } from '@/components/ui/pagination-controls';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { useAbilityContext } from '@/rbac';
 import { CoordinateAuditPanel } from './components/CoordinateAuditPanel';
 
 export default function StorefrontFacilities() {
+  const { can } = useAbilityContext();
+  const canManage = can('facility.manage');
+
   // Enable realtime updates
   useFacilitiesRealtime();
 
@@ -325,24 +329,28 @@ export default function StorefrontFacilities() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsCSVImportOpen(true)}
-          >
-            <Upload className="h-4 w-4 mr-2" />
-            Import CSV
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingFacility(undefined);
-              setIsFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add Facility
-          </Button>
+          {canManage && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCSVImportOpen(true)}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Import CSV
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingFacility(undefined);
+                  setIsFormOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Facility
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -758,7 +766,7 @@ export default function StorefrontFacilities() {
           )}
 
           {/* Bulk Actions Toolbar */}
-          {selectedRows.size > 0 && (
+          {canManage && selectedRows.size > 0 && (
             <div className="flex items-center justify-between p-3 bg-muted rounded-lg mb-4">
               <span className="text-sm font-medium">
                 {selectedRows.size} {selectedRows.size === 1 ? 'facility' : 'facilities'} selected
@@ -800,12 +808,12 @@ export default function StorefrontFacilities() {
                 <FacilitiesTable
                   facilities={facilities}
                   visibleColumns={visibleColumns}
-                  selectedRows={selectedRows}
+                  selectedRows={canManage ? selectedRows : new Set<string>()}
                   onRowClick={handleRowClick}
-                  onRowSelect={handleRowSelect}
-                  onSelectAll={handleSelectAll}
-                  onEdit={handleEdit}
-                  onDelete={handleDelete}
+                  onRowSelect={canManage ? handleRowSelect : undefined}
+                  onSelectAll={canManage ? handleSelectAll : undefined}
+                  onEdit={canManage ? handleEdit : undefined}
+                  onDelete={canManage ? handleDelete : undefined}
                 />
                 {facilities.length === 0 && (
                   <div className="text-center py-12">
@@ -842,8 +850,8 @@ export default function StorefrontFacilities() {
           facility={selectedFacility}
           open={isDetailOpen}
           onOpenChange={setIsDetailOpen}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
+          onEdit={canManage ? handleEdit : undefined}
+          onDelete={canManage ? handleDelete : undefined}
         />
       )}
 

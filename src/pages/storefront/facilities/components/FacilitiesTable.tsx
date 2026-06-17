@@ -24,10 +24,10 @@ interface FacilitiesTableProps {
   visibleColumns: Record<string, boolean>;
   selectedRows: Set<string>;
   onRowClick: (facility: Facility) => void;
-  onRowSelect: (id: string, selected: boolean) => void;
-  onSelectAll: (selected: boolean) => void;
-  onEdit: (facility: Facility) => void;
-  onDelete: (id: string) => void;
+  onRowSelect?: (id: string, selected: boolean) => void;
+  onSelectAll?: (selected: boolean) => void;
+  onEdit?: (facility: Facility) => void;
+  onDelete?: (id: string) => void;
 }
 
 export function FacilitiesTable({
@@ -53,14 +53,16 @@ export function FacilitiesTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-12">
-              <Checkbox
-                checked={allSelected}
-                onCheckedChange={onSelectAll}
-                aria-label="Select all"
-                className={someSelected ? 'data-[state=checked]:bg-primary/50' : ''}
-              />
-            </TableHead>
+            {onSelectAll && (
+              <TableHead className="w-12">
+                <Checkbox
+                  checked={allSelected}
+                  onCheckedChange={onSelectAll}
+                  aria-label="Select all"
+                  className={someSelected ? 'data-[state=checked]:bg-primary/50' : ''}
+                />
+              </TableHead>
+            )}
             {visibleColumns.warehouse_code && (
               <TableHead>Warehouse Code</TableHead>
             )}
@@ -91,15 +93,17 @@ export function FacilitiesTable({
               className="cursor-pointer hover:bg-muted/50"
               onClick={() => onRowClick(facility)}
             >
-              <TableCell onClick={(e) => e.stopPropagation()}>
-                <Checkbox
-                  checked={selectedRows.has(facility.id)}
-                  onCheckedChange={(checked) =>
-                    onRowSelect(facility.id, checked as boolean)
-                  }
-                  aria-label={`Select ${facility.name}`}
-                />
-              </TableCell>
+              {onRowSelect && (
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    checked={selectedRows.has(facility.id)}
+                    onCheckedChange={(checked) =>
+                      onRowSelect(facility.id, checked as boolean)
+                    }
+                    aria-label={`Select ${facility.name}`}
+                  />
+                </TableCell>
+              )}
               {visibleColumns.warehouse_code && (
                 <TableCell className="font-mono text-sm">
                   {facility.warehouse_code}
@@ -167,17 +171,21 @@ export function FacilitiesTable({
                       <Eye className="h-4 w-4 mr-2" />
                       View Details
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onEdit(facility)}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="text-destructive"
-                      onClick={() => onDelete(facility.id)}
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
+                    {onEdit && (
+                      <DropdownMenuItem onClick={() => onEdit(facility)}>
+                        <Edit className="h-4 w-4 mr-2" />
+                        Edit
+                      </DropdownMenuItem>
+                    )}
+                    {onDelete && (
+                      <DropdownMenuItem
+                        className="text-destructive"
+                        onClick={() => onDelete(facility.id)}
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </TableCell>

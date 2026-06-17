@@ -21,8 +21,8 @@ import type { Warehouse } from '@/types/warehouse';
 import { STORAGE_CONDITIONS } from '@/types/warehouse';
 
 interface WarehouseTreeViewProps {
-  onAddChild: (parentId: string) => void;
-  onEdit: (warehouse: Warehouse) => void;
+  onAddChild?: (parentId: string) => void;
+  onEdit?: (warehouse: Warehouse) => void;
   onSelect: (warehouse: Warehouse) => void;
   selectedWarehouseId?: string;
   searchTerm?: string;
@@ -214,32 +214,38 @@ export function WarehouseTreeView({
           )}
 
           {/* Actions */}
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
-              title={level === 0 ? 'Add Store' : 'Add sub-node'}
-              onClick={(e) => {
-                e.stopPropagation();
-                onAddChild(node.id);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
-              title="Edit"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(node);
-              }}
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
-          </div>
+          {(onAddChild || onEdit) && (
+            <div className="flex items-center gap-1">
+              {onAddChild && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0"
+                  title={level === 0 ? 'Add Store' : 'Add sub-node'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAddChild(node.id);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              )}
+              {onEdit && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0"
+                  title="Edit"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(node);
+                  }}
+                >
+                  <Edit className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Children */}

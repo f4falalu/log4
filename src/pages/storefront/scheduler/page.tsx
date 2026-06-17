@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { usePreBatches } from '@/hooks/usePreBatch';
 import { useRealtimeScheduler } from '@/hooks/useRealtimeScheduler';
 import { useWarehouses } from '@/hooks/useWarehouses';
@@ -66,6 +67,9 @@ function mapPreBatchToSchedulerBatch(pb: PreBatchWithRelations): SchedulerBatch 
 }
 
 export default function SchedulerPage() {
+  const { can } = useAbilityContext();
+  const canCreate = can('schedule.create');
+
   // View state
   const [activeView, setActiveView] = useState<ViewMode>('status');
 
@@ -232,7 +236,7 @@ export default function SchedulerPage() {
       warehouses={Array.isArray(warehouses) ? warehouses.map((w) => ({ id: w.id, name: w.name })) : []}
       availablePrograms={availablePrograms}
       availableZones={availableZones}
-      onNewSchedule={() => setWizardOpen(true)}
+      onNewSchedule={canCreate ? () => setWizardOpen(true) : undefined}
       onExport={handleExport}
       scheduleCount={filteredBatches.length}
     />

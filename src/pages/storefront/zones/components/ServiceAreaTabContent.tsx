@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -13,6 +14,8 @@ import { ServicePolicyTabPage } from './service-areas/ServicePolicyTabPage';
 type SubTab = 'service-areas' | 'service-policy';
 
 export function ServiceAreaTabContent() {
+  const { can } = useAbilityContext();
+  const canManage = can('zone.manage');
   const [subTab, setSubTab] = useState<SubTab>('service-areas');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detailServiceArea, setDetailServiceArea] = useState<ServiceArea | null>(null);
@@ -35,7 +38,7 @@ export function ServiceAreaTabContent() {
             <TabsTrigger value="service-policy">Service Policy</TabsTrigger>
           </TabsList>
 
-          {subTab === 'service-areas' && (
+          {subTab === 'service-areas' && canManage && (
             <Button onClick={() => setIsCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
               New Service Area
@@ -47,7 +50,7 @@ export function ServiceAreaTabContent() {
           <ServiceAreaStats />
           <ServiceAreaTable
             onViewDetail={setDetailServiceArea}
-            onEdit={setEditServiceArea}
+            onEdit={canManage ? setEditServiceArea : undefined}
           />
         </TabsContent>
 

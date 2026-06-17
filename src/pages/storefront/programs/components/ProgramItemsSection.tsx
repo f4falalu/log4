@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useAbilityContext } from '@/rbac';
 import { Plus, X, Search, Package, Upload, Database, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,6 +52,8 @@ function getStockStatus(stockOnHand: number) {
 }
 
 export function ProgramItemsSection({ program }: ProgramItemsSectionProps) {
+  const { can } = useAbilityContext();
+  const canManage = can('program.manage');
   const [isAddFromDbOpen, setIsAddFromDbOpen] = useState(false);
   const [isAddManualOpen, setIsAddManualOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -113,34 +116,36 @@ export function ProgramItemsSection({ program }: ProgramItemsSectionProps) {
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsAddManualOpen(true)}
-            title="Add a single item manually"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            Add Manually
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsAddFromDbOpen(true)}
-            title="Link existing items from the database"
-          >
-            <Database className="h-3.5 w-3.5 mr-1" />
-            From Database
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setIsUploadOpen(true)}
-            title="Import items from a CSV/Excel file"
-          >
-            <Upload className="h-3.5 w-3.5 mr-1" />
-            Add Items
-          </Button>
-        </div>
+        {canManage && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAddManualOpen(true)}
+              title="Add a single item manually"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Add Manually
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAddFromDbOpen(true)}
+              title="Link existing items from the database"
+            >
+              <Database className="h-3.5 w-3.5 mr-1" />
+              From Database
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setIsUploadOpen(true)}
+              title="Import items from a CSV/Excel file"
+            >
+              <Upload className="h-3.5 w-3.5 mr-1" />
+              Add Items
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Search and filters */}
@@ -204,7 +209,7 @@ export function ProgramItemsSection({ program }: ProgramItemsSectionProps) {
           <p className="text-xs text-muted-foreground mb-4">
             Add items manually, upload a file, or select from the items database
           </p>
-          <div className="flex items-center justify-center gap-2">
+          {canManage && <div className="flex items-center justify-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setIsAddManualOpen(true)}>
               <Plus className="h-3.5 w-3.5 mr-1" />
               Add Manually
@@ -217,7 +222,7 @@ export function ProgramItemsSection({ program }: ProgramItemsSectionProps) {
               <Database className="h-3.5 w-3.5 mr-1" />
               From Database
             </Button>
-          </div>
+          </div>}
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="text-center py-6 border border-dashed rounded-lg">

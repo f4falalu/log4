@@ -20,8 +20,8 @@ interface FacilityDetailDialogProps {
   facility: Facility;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onEdit: (facility: Facility) => void;
-  onDelete: (id: string) => void;
+  onEdit?: (facility: Facility) => void;
+  onDelete?: (id: string) => void;
 }
 
 export function FacilityDetailDialog({
@@ -68,32 +68,38 @@ export function FacilityDetailDialog({
                 </div>
               </DialogDescription>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onEdit(facility);
-                  onOpenChange(false);
-                }}
-              >
-                <Edit className="h-4 w-4 mr-2" />
-                Edit
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  if (confirm('Delete this facility?')) {
-                    await onDelete(facility.id);
-                    onOpenChange(false);
-                  }
-                }}
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete
-              </Button>
-            </div>
+            {(onEdit || onDelete) && (
+              <div className="flex items-center gap-2">
+                {onEdit && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onEdit(facility);
+                      onOpenChange(false);
+                    }}
+                  >
+                    <Edit className="h-4 w-4 mr-2" />
+                    Edit
+                  </Button>
+                )}
+                {onDelete && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      if (confirm('Delete this facility?')) {
+                        await onDelete(facility.id);
+                        onOpenChange(false);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </DialogHeader>
 

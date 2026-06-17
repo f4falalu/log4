@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useAbilityContext } from '@/rbac';
 import { Bot } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,8 @@ const VALID_TABS = ['zones', 'service-areas', 'routes', 'facility-audit'] as con
 type TabValue = (typeof VALID_TABS)[number];
 
 export default function ZonesPage() {
+  const { can } = useAbilityContext();
+  const canManage = can('zone.manage');
   const [searchParams, setSearchParams] = useSearchParams();
   const [copilotOpen, setCopilotOpen] = useState(false);
   const tabParam = searchParams.get('tab') as TabValue | null;
@@ -36,10 +39,12 @@ export default function ZonesPage() {
             Manage zones, service areas, and delivery routes
           </p>
         </div>
-        <Button onClick={() => setCopilotOpen(true)} className="gap-2 shrink-0">
-          <Bot className="h-4 w-4" />
-          Operations Copilot
-        </Button>
+        {canManage && (
+          <Button onClick={() => setCopilotOpen(true)} className="gap-2 shrink-0">
+            <Bot className="h-4 w-4" />
+            Operations Copilot
+          </Button>
+        )}
       </div>
 
       <OperationsCopilotWizard open={copilotOpen} onOpenChange={setCopilotOpen} />

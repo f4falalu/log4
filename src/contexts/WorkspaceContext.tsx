@@ -62,16 +62,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return localStorage.getItem(STORAGE_KEY_TENANT);
   });
 
-  // Fetch workspaces from RPC
+  // Fetch workspaces from RPC.
+  // Keyed by user id so a different user on the same browser never reuses a
+  // previous user's cached list, and the query refetches when the user changes.
+  // Short staleTime + retries guard against the fresh-login race where the RPC
+  // can briefly resolve empty before the session token is attached — an empty
+  // list here would otherwise leave workspaceId null and blank every page.
   const { data: workspaces = [], isLoading: isLoadingWorkspaces } = useQuery({
-    queryKey: ['my-workspaces'],
+    queryKey: ['my-workspaces', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_my_workspaces');
       if (error) throw error;
       return (data || []) as TenantWorkspace[];
     },
     enabled: !!user,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 60 * 1000, // 1 minute
+    retry: 3,
+    refetchOnWindowFocus: true,
   });
 
   // Auto-select workspace if none is active or active one is no longer in list
