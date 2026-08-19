@@ -59,7 +59,7 @@ export function FacilityDetailDialog({
                   {facility.level_of_care && (
                     <Badge variant="outline">{facility.level_of_care}</Badge>
                   )}
-                  {(facility.programmes?.length ? facility.programmes : facility.programme ? [facility.programme] : []).map((p) => (
+                  {(facility.programs?.length ? facility.programs : facility.program ? [facility.program] : []).map((p) => (
                     <Badge key={p} variant="secondary">{p}</Badge>
                   ))}
                   {facility.service_zone && (
@@ -159,8 +159,8 @@ export function FacilityDetailDialog({
                     variant="secondary"
                   />
                   <BadgeInfoItem
-                    label="Programme"
-                    values={facility.programmes?.length ? facility.programmes : facility.programme ? [facility.programme] : []}
+                    label="Program"
+                    values={facility.programs?.length ? facility.programs : facility.program ? [facility.program] : []}
                     variant="secondary"
                   />
                   <InfoItem label="Service Zone" value={facility.service_zone} />

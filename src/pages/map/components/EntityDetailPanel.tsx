@@ -161,7 +161,7 @@ function FacilityContent({ facilityId }: { facilityId: string }) {
   if (error || !f) return <PanelError onRetry={() => refetch()} />;
 
   const hasContact = f.phone || f.email || f.contactPerson || f.contact_name_pharmacy;
-  const hasPrograms = f.programme || f.ip_name || f.funding_source || f.level_of_care;
+  const hasPrograms = f.program || f.ip_name || f.funding_source || f.level_of_care;
   const services = [
     f.pcr_service && 'PCR',
     f.cd4_service && 'CD4',
@@ -253,7 +253,7 @@ function FacilityContent({ facilityId }: { facilityId: string }) {
         <div className="px-4 py-4 space-y-3">
           <Section title="Programs & Funding">
             <div className="space-y-1.5">
-              {f.programme     && <Row label="Programme"  value={f.programme} />}
+              {f.program     && <Row label="Program"  value={f.program} />}
               {f.ip_name       && <Row label="IP"         value={f.ip_name} />}
               {f.funding_source && <Row label="Funding"   value={f.funding_source} />}
               {f.level_of_care && <Row label="Level"      value={f.level_of_care} />}
@@ -606,16 +606,19 @@ function VehicleContent({ vehicle }: { vehicle: LiveVehicle }) {
   const { data: batchDetail, isLoading: batchLoading } = useQuery({
     queryKey: ['vehicle-batch-detail', vehicle.batchId],
     queryFn: async () => {
-      const { data: batch } = await supabase
+      // delivery_batches has two FKs to warehouses (warehouse_id, dispatch_node_id),
+      // so PostgREST needs an explicit hint or the embed fails as ambiguous.
+      const { data: batch, error: batchError } = await supabase
         .from('delivery_batches')
         .select(`
           id, name, status, facility_ids, optimized_route, current_stop_index,
           driver:drivers!delivery_batches_driver_id_fkey(id, name, phone),
-          warehouse:warehouses(id, name)
+          warehouse:warehouses!warehouse_id(id, name)
         `)
         .eq('id', vehicle.batchId!)
         .single();
 
+      if (batchError) throw batchError;
       if (!batch) return null;
 
       const facilityIds: string[] = (batch as any).facility_ids || [];

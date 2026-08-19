@@ -381,7 +381,7 @@ export function cleanFacilityRow(
   // Pass through other fields as-is
   normalized.ip_name = row.ip_name;
   normalized.funding_source = row.funding_source;
-  normalized.programme = row.programme;
+  normalized.program = row.program;
   normalized.pcr_service = row.pcr_service;
   normalized.cd4_service = row.cd4_service;
   normalized.type_of_service = row.type_of_service;

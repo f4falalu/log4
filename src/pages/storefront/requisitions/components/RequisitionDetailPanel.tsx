@@ -29,6 +29,11 @@ import { REQUISITION_STATUS_CONFIG, REQUISITION_PURPOSES } from '@/types/requisi
 import { RequisitionStatusActions } from '@/components/storefront/requisitions/RequisitionStatusActions';
 import { useRequisition } from '@/hooks/useRequisitions';
 import { useInvoiceByRequisitionId } from '@/hooks/useInvoices';
+import {
+  useGenerateInvoiceFromRequisition,
+  INVOICEABLE_STATUSES,
+} from '@/hooks/useGenerateInvoiceFromRequisition';
+import { useAbilityContext } from '@/rbac';
 import { NewInvoiceWizard } from '@/pages/storefront/invoice/components/NewInvoiceWizard';
 
 interface RequisitionDetailPanelProps {
@@ -41,9 +46,23 @@ export function RequisitionDetailPanel({
   onClose,
 }: RequisitionDetailPanelProps) {
   const navigate = useNavigate();
+  const { can } = useAbilityContext();
+  const canProcessInvoices = can('invoice.process');
   const { data: requisition, isLoading } = useRequisition(requisitionId);
   const { data: existingInvoice } = useInvoiceByRequisitionId(requisitionId);
+  const generateInvoice = useGenerateInvoiceFromRequisition();
   const [isInvoiceWizardOpen, setIsInvoiceWizardOpen] = useState(false);
+
+  const canInvoice = requisition
+    ? INVOICEABLE_STATUSES.includes(requisition.status)
+    : false;
+
+  const handleGenerateInvoice = async () => {
+    const result = await generateInvoice.mutateAsync({ requisitionId });
+    // Navigate even when the invoice already existed — showing it is the right
+    // outcome either way.
+    navigate(`/storefront/invoice?invoice=${result.invoiceId}`);
+  };
 
   if (isLoading || !requisition) {
     return (
@@ -280,24 +299,43 @@ export function RequisitionDetailPanel({
 
       {/* Footer Actions */}
       <div className="flex-shrink-0 p-4 border-t space-y-2">
-        {requisition.status === 'approved' && !existingInvoice && (
-          <Button
-            className="w-full"
-            onClick={() => setIsInvoiceWizardOpen(true)}
-          >
-            <FileText className="h-4 w-4 mr-2" />
-            Create Invoice
-          </Button>
-        )}
-        {requisition.status === 'approved' && existingInvoice && (
+        {/* Shown at ANY requisition status: the link used to be nested inside
+            the `approved` branch, so it vanished as soon as the requisition
+            advanced to packaged/ready_for_dispatch. */}
+        {canProcessInvoices && existingInvoice && (
           <Button
             variant="outline"
             className="w-full"
-            onClick={() => navigate('/storefront/invoice')}
+            onClick={() => navigate(`/storefront/invoice?invoice=${existingInvoice.id}`)}
           >
             <FileText className="h-4 w-4 mr-2" />
             View Invoice ({existingInvoice.invoice_number})
           </Button>
+        )}
+        {canProcessInvoices && canInvoice && !existingInvoice && (
+          <>
+            <Button className="w-full" disabled={generateInvoice.isPending} onClick={handleGenerateInvoice}>
+              {generateInvoice.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Generating…
+                </>
+              ) : (
+                <>
+                  <FileText className="h-4 w-4 mr-2" />
+                  Generate Invoice
+                </>
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full"
+              disabled={generateInvoice.isPending}
+              onClick={() => setIsInvoiceWizardOpen(true)}
+            >
+              Customise in wizard…
+            </Button>
+          </>
         )}
         <RequisitionStatusActions
           requisitionId={requisition.id}

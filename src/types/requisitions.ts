@@ -122,7 +122,40 @@ export interface RequisitionItem {
   qty_returned?: number;
   unit_price?: number;
   total_price?: number;
+  /**
+   * Catalog link and match provenance (migration 20260817000003).
+   * item_id is null for free-text lines with no catalog match.
+   */
+  item_id?: string | null;
+  match_confidence?: number | null;
+  match_source?: RequisitionMatchSource | null;
 }
+
+/**
+ * Requisition statuses that may be turned into an invoice.
+ *
+ * `packaged` is not optional here. Approving a requisition fires
+ * `auto_compute_packaging_trigger` (BEFORE UPDATE OF status, pending→approved),
+ * which sets `NEW.status := 'packaged'` in the same statement — so a requisition
+ * is never actually stored as 'approved'. Gating invoice creation on 'approved'
+ * alone is unsatisfiable, which is why the requisition→invoice path was
+ * unreachable and no invoice has ever carried a requisition_id.
+ */
+export const INVOICEABLE_STATUSES: RequisitionStatus[] = ['approved', 'packaged'];
+
+/** How requisition_items.item_id was resolved. Mirrors the DB CHECK constraint. */
+export type RequisitionMatchSource =
+  | 'catalog_pick'
+  | 'exact_name'
+  | 'code'
+  | 'fuzzy_name'
+  | 'manual_override'
+  | 'unmatched';
+
+export type CreateRequisitionItemData = Omit<
+  RequisitionItem,
+  'id' | 'requisition_id' | 'created_at'
+>;
 
 export interface CreateRequisitionData {
   facility_id: string;
@@ -130,7 +163,15 @@ export interface CreateRequisitionData {
   priority: RequisitionPriority;
   requested_delivery_date: string;
   notes?: string;
-  items: Omit<RequisitionItem, 'id' | 'requisition_id' | 'created_at'>[];
+  /** programs.code, e.g. 'FP-001'. Propagated to the invoice. */
+  program?: string;
+  purpose?: string;
+  sriv_number?: string;
+  received_from?: string;
+  issued_to?: string;
+  pharmacy_incharge?: string;
+  facility_incharge?: string;
+  items: CreateRequisitionItemData[];
 }
 
 // Handoff types

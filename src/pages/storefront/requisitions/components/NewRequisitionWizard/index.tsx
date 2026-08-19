@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileText, Upload, PenLine, Layers, ChevronRight, ArrowLeft } from 'lucide-react';
+import { Upload, PenLine, Layers, Grid3x3, ChevronRight, ArrowLeft } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -13,8 +13,9 @@ import { cn } from '@/lib/utils';
 import { ManualEntryForm } from './ManualEntryForm';
 import { UploadForm } from './UploadForm';
 import { ProgramBasedForm } from './ProgramBasedForm';
+import { BulkPlanForm } from './BulkPlanForm';
 
-export type RequisitionCreationMode = 'manual' | 'upload' | 'program';
+export type RequisitionCreationMode = 'manual' | 'upload' | 'program' | 'bulk-plan';
 
 interface NewRequisitionWizardProps {
   open: boolean;
@@ -82,6 +83,10 @@ export function NewRequisitionWizard({ open, onOpenChange }: NewRequisitionWizar
         {step === 'form' && selectedMode === 'program' && (
           <ProgramBasedForm onClose={handleClose} onSuccess={handleSuccess} />
         )}
+
+        {step === 'form' && selectedMode === 'bulk-plan' && (
+          <BulkPlanForm onClose={handleClose} onSuccess={handleSuccess} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -95,6 +100,8 @@ function getModeTitle(mode: RequisitionCreationMode | null): string {
       return 'Upload File';
     case 'program':
       return 'Program-Based Request';
+    case 'bulk-plan':
+      return 'Bulk Plan (many facilities)';
     default:
       return 'Create New Requisition';
   }
@@ -123,6 +130,13 @@ function ModeSelector({ onSelect }: ModeSelectorProps) {
       icon: Layers,
       title: 'Program-Based Request',
       description: 'Select programs to filter and request items associated with those programs',
+    },
+    {
+      mode: 'bulk-plan',
+      icon: Grid3x3,
+      title: 'Bulk Plan (many facilities)',
+      description:
+        'Upload a distribution plan with facilities down the side and products across the top — creates one requisition per facility',
     },
   ];
 

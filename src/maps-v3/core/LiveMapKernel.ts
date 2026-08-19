@@ -49,6 +49,13 @@ export class LiveMapKernel {
       minZoom = 3,
       maxZoom = 18,
       style,
+      allowRotation = false,
+      pitch = 0,
+      bearing = 0,
+      maxPitch,
+      showCompass = false,
+      antialias = false,
+      navPosition = 'top-right',
     } = options;
 
     this.map = new maplibregl.Map({
@@ -58,15 +65,23 @@ export class LiveMapKernel {
       zoom,
       minZoom,
       maxZoom,
-      dragRotate: false,
-      pitchWithRotate: false,
+      pitch,
+      bearing,
+      ...(maxPitch !== undefined ? { maxPitch } : {}),
+      // Tilt/rotate stays off unless a caller opts in — the 2D-locked contract
+      // the other kernel consumers rely on.
+      dragRotate: allowRotation,
+      pitchWithRotate: allowRotation,
+      antialias,
       attributionControl: false,
     });
 
     // Add controls
     this.map.addControl(
-      new maplibregl.NavigationControl({ showCompass: false }),
-      'top-right'
+      // visualizePitch makes the compass needle double as a pitch readout, and
+      // clicking it resets north — the built-in affordance for 3D.
+      new maplibregl.NavigationControl({ showCompass, visualizePitch: showCompass }),
+      navPosition
     );
     this.map.addControl(
       new maplibregl.ScaleControl({ unit: 'metric' }),
@@ -157,6 +172,41 @@ export class LiveMapKernel {
       zoom: zoom ?? this.map.getZoom(),
       duration: 1500,
     });
+  }
+
+  /**
+   * Enable or disable user tilt/rotate after construction.
+   * Lets a view flip between 2D and 3D without re-creating the map (the kernel
+   * loads its style exactly once, so re-init is not an option).
+   */
+  setRotationEnabled(enabled: boolean): void {
+    if (!this.map) return;
+    if (enabled) {
+      this.map.dragRotate.enable();
+      this.map.touchZoomRotate.enableRotation();
+      this.map.keyboard.enable();
+    } else {
+      this.map.dragRotate.disable();
+      this.map.touchZoomRotate.disableRotation();
+    }
+  }
+
+  /**
+   * Animate the camera (pitch/bearing/center/zoom).
+   *
+   * `maxPitch` has to be raised before easing the pitch up and lowered only
+   * after easing back down, otherwise MapLibre clamps the transition mid-flight.
+   */
+  easeTo(options: maplibregl.EaseToOptions, maxPitch?: number): void {
+    if (!this.map) return;
+    const targetPitch = options.pitch ?? this.map.getPitch();
+    const raising = maxPitch !== undefined && targetPitch > this.map.getPitch();
+
+    if (raising) this.map.setMaxPitch(maxPitch);
+    this.map.easeTo(options);
+    if (maxPitch !== undefined && !raising) {
+      this.map.once('moveend', () => this.map?.setMaxPitch(maxPitch));
+    }
   }
 
   /**

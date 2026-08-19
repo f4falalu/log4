@@ -1,23 +1,30 @@
-import { useState, useMemo, lazy, Suspense } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { Facility, Warehouse, DeliveryBatch } from '@/types';
-import KPIMetrics from '@/components/dashboard/KPIMetrics';
-import FleetStatus from '@/components/dashboard/FleetStatus';
+import { useCommandCenterStore } from '@/stores/commandCenterStore';
+import { useCommandCenterHotkeys } from '@/hooks/useCommandCenterHotkeys';
 import ActiveDeliveriesPanel from '@/components/delivery/ActiveDeliveriesPanel';
+import OperationalRibbon from '@/components/dashboard/OperationalRibbon';
 
 const DashboardMapLibre = lazy(() =>
   import('@/components/map/DashboardMapLibre').then(m => ({ default: m.DashboardMapLibre }))
 );
 import ActivityTimeline from '@/components/dashboard/ActivityTimeline';
 import BatchDetailsPanel from '@/components/delivery/BatchDetailsPanel';
-import { RefreshCw, Plus, Users } from 'lucide-react';
+import TodaysOverview from '@/components/dashboard/TodaysOverview';
+import CommandCenterSearch from '@/components/dashboard/CommandCenterSearch';
+import { RefreshCw, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { useRealtimeBatches } from '@/hooks/useRealtimeBatches';
 import { useRealtimeDrivers } from '@/hooks/useRealtimeDrivers';
 import { useRealtimeRouteProgress } from '@/hooks/useRealtimeRouteProgress';
-import { useNavigate } from 'react-router-dom';
 import { UnifiedWorkflowDialog } from '@/components/unified-workflow';
+import {
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
+} from '@/components/ui/resizable';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 interface CommandCenterProps {
   facilities: Facility[];
@@ -26,25 +33,43 @@ interface CommandCenterProps {
 }
 
 const CommandCenter = ({ facilities, warehouses, batches }: CommandCenterProps) => {
-  const navigate = useNavigate();
   const [lastRefresh, setLastRefresh] = useState(new Date());
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'planned' | 'assigned' | 'in-progress' | 'completed' | 'delayed'>('all');
   const [dateRange, setDateRange] = useState<{ start: string | null; end: string | null }>({
     start: null,
     end: null
   });
   const [workflowDialogOpen, setWorkflowDialogOpen] = useState(false);
 
+  // Desktop gets a draggable list|map split (persisted via autoSaveId); narrow
+  // viewports stack instead so the split never mounts the lazy map twice.
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+
+  // Command Center UI state (selection + filters) lives in the shared store so
+  // the list, map and inspector can coordinate (hover sync, focus mode) without
+  // prop-drilling every interaction through this component.
+  const selectedBatchId = useCommandCenterStore((s) => s.selectedBatchId);
+  const select = useCommandCenterStore((s) => s.select);
+  const statusFilter = useCommandCenterStore((s) => s.statusFilter);
+  const setStatusFilter = useCommandCenterStore((s) => s.setStatusFilter);
+  const pruneMissing = useCommandCenterStore((s) => s.pruneMissing);
+
   // Enable real-time updates
   useRealtimeBatches();
   useRealtimeDrivers();
   useRealtimeRouteProgress();
 
-  const selectedBatch = useMemo(() => 
+  // Keyboard navigation (↑↓ / Enter / A / D / Space / Esc)
+  useCommandCenterHotkeys(batches);
+
+  const selectedBatch = useMemo(() =>
     batches.find(b => b.id === selectedBatchId),
     [batches, selectedBatchId]
   );
+
+  // Drop selection/hover for batches that disappear after a realtime refresh.
+  useEffect(() => {
+    pruneMissing(new Set(batches.map((b) => b.id)));
+  }, [batches, pruneMissing]);
 
   const handleRefresh = () => {
     setLastRefresh(new Date());
@@ -54,10 +79,9 @@ const CommandCenter = ({ facilities, warehouses, batches }: CommandCenterProps) 
   };
 
   const handleBatchClick = (batchId: string) => {
-    if (selectedBatchId === batchId) {
-      setSelectedBatchId(null);
-    } else {
-      setSelectedBatchId(batchId);
+    const willSelect = selectedBatchId !== batchId;
+    select(batchId);
+    if (willSelect) {
       const batch = batches.find(b => b.id === batchId);
       if (batch) {
         toast.info(`Viewing ${batch.name}`, {
@@ -78,101 +102,91 @@ const CommandCenter = ({ facilities, warehouses, batches }: CommandCenterProps) 
               Real-time operations dashboard • Last updated: {lastRefresh.toLocaleTimeString()}
             </p>
           </div>
-          <Button onClick={handleRefresh} variant="outline" size="sm">
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button onClick={() => setWorkflowDialogOpen(true)} variant="default" size="sm">
+              <Plus className="h-4 w-4 mr-2" />
+              New Batch
+            </Button>
+            <Button onClick={handleRefresh} variant="outline" size="sm">
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Refresh
+            </Button>
+          </div>
         </div>
 
-        {/* Quick Actions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Quick Actions</CardTitle>
-            <CardDescription>Common operations and workflows</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Button
-                onClick={() => setWorkflowDialogOpen(true)}
-                variant="default"
-                className="h-auto py-4 flex flex-col items-start gap-2"
-              >
-                <div className="flex items-center gap-2">
-                  <Plus className="h-4 w-4" />
-                  <span className="font-semibold">Create Batch</span>
-                </div>
-                <span className="text-xs font-normal text-muted-foreground">
-                  Start unified dispatch workflow
-                </span>
-              </Button>
-              <Button
-                onClick={() => navigate('/fleetops/drivers')}
-                variant="outline"
-                className="h-auto py-4 flex flex-col items-start gap-2"
-              >
-                <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  <span className="font-semibold">View Drivers</span>
-                </div>
-                <span className="text-xs font-normal text-muted-foreground">
-                  Driver management & onboarding
-                </span>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Operational context ribbon */}
+        <OperationalRibbon batches={batches} startDate={dateRange.start} endDate={dateRange.end} />
 
-        {/* KPI Metrics & Fleet Status */}
-        <div className="space-y-4">
-          <KPIMetrics startDate={dateRange.start} endDate={dateRange.end} />
-          <FleetStatus batches={batches} />
-        </div>
-
-        {/* Main Content: 2-Column Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* LEFT: Active Deliveries List */}
-          <div className="lg:col-span-1">
-            <ActiveDeliveriesPanel 
+        {/* Main Content: resizable list | map split (desktop) */}
+        {(() => {
+          const deliveriesPanel = (
+            <ActiveDeliveriesPanel
               batches={batches}
               selectedBatchId={selectedBatchId}
               statusFilter={statusFilter}
               onBatchClick={handleBatchClick}
               onFilterChange={setStatusFilter}
             />
-          </div>
+          );
 
-          {/* RIGHT: Map + Details */}
-          <div className="lg:col-span-2 space-y-4">
-            <Suspense fallback={<div className="rounded-lg border border-border h-[500px] bg-muted animate-pulse" />}>
-              <DashboardMapLibre
-                facilities={facilities}
-                warehouses={warehouses}
-                batches={batches}
-                selectedBatchId={selectedBatchId}
-                onBatchClick={handleBatchClick}
-                className="rounded-lg overflow-hidden shadow-sm border border-border h-[500px]"
-              />
-            </Suspense>
+          const mapColumn = (
+            <>
+              <Suspense fallback={<div className="rounded-lg border border-border h-[clamp(360px,52dvh,720px)] bg-muted animate-pulse" />}>
+                <DashboardMapLibre
+                  facilities={facilities}
+                  warehouses={warehouses}
+                  batches={batches}
+                  selectedBatchId={selectedBatchId}
+                  onBatchClick={handleBatchClick}
+                  className="rounded-lg overflow-hidden shadow-sm border border-border h-[clamp(360px,52dvh,720px)]"
+                />
+              </Suspense>
 
-            {/* Batch Details Panel */}
-            {selectedBatch && (
-              <BatchDetailsPanel 
-                batch={selectedBatch}
-                onClose={() => setSelectedBatchId(null)}
-              />
-            )}
+              {/* Batch Details Panel */}
+              {selectedBatch && (
+                <BatchDetailsPanel
+                  batch={selectedBatch}
+                  onClose={() => select(null)}
+                />
+              )}
 
-            {!selectedBatch && (
-              <div className="text-center py-12 text-muted-foreground bg-muted/30 rounded-lg border border-dashed border-border">
-                <p className="text-sm">Select a delivery from the list to view details</p>
+              {!selectedBatch && <TodaysOverview batches={batches} />}
+            </>
+          );
+
+          if (!isDesktop) {
+            return (
+              <div className="space-y-4">
+                <div className="h-[70dvh]">{deliveriesPanel}</div>
+                <div className="space-y-4">{mapColumn}</div>
               </div>
-            )}
-          </div>
-        </div>
+            );
+          }
+
+          return (
+            <div className="h-[clamp(520px,72dvh,900px)]">
+              <ResizablePanelGroup
+                direction="horizontal"
+                autoSaveId="command-center-split"
+              >
+                <ResizablePanel defaultSize={34} minSize={24} maxSize={46} className="min-w-0 pr-3">
+                  {deliveriesPanel}
+                </ResizablePanel>
+                <ResizableHandle withHandle />
+                <ResizablePanel defaultSize={66} minSize={45} className="min-w-0 pl-3">
+                  <div className="h-full space-y-4 overflow-y-auto pr-1">{mapColumn}</div>
+                </ResizablePanel>
+              </ResizablePanelGroup>
+            </div>
+          );
+        })()}
 
         {/* Bottom: Activity Timeline */}
         <ActivityTimeline batches={batches} />
       </div>
+
+      {/* Global command palette (⌘K / /) */}
+      <CommandCenterSearch batches={batches} />
 
       {/* Unified Workflow Dialog */}
       <UnifiedWorkflowDialog

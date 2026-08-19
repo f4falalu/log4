@@ -3,6 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Invoice, InvoiceFilters, InvoiceFormData, InvoiceStatus } from '@/types/invoice';
 import { toast } from 'sonner';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
+import { computeInvoiceTotals, toCreateInvoiceRpcArgs } from '@/lib/requisition-to-invoice';
+import { INVOICEABLE_STATUSES } from '@/types/requisitions';
 
 // ========================================
 // Helper Functions
@@ -165,52 +167,30 @@ export function useCreateInvoice() {
     mutationFn: async (data: InvoiceFormData) => {
       if (!workspaceId) throw new Error('No workspace selected');
 
-      const invoiceData = {
-        invoice_number: data.invoice_number || generateInvoiceNumber(),
-        ref_number: data.ref_number || null,
-        requisition_id: data.requisition_id || null,
-        program: data.program || null,
-        warehouse_id: data.warehouse_id,
-        facility_id: data.facility_id,
-        status: 'draft' as InvoiceStatus,
-        total_price: data.items.reduce((sum, item) => sum + item.total_price, 0),
-        notes: data.notes || null,
-        workspace_id: workspaceId,
-      };
+      // Atomic: the previous two-step insert (invoice, then line items) left an
+      // invoice with no lines whenever the second call failed. The RPC also
+      // allocates the invoice number server-side with a collision retry.
+      const totals = computeInvoiceTotals(data.items);
+      const args = toCreateInvoiceRpcArgs(
+        { ...data, invoice_number: data.invoice_number || generateInvoiceNumber() },
+        totals,
+        workspaceId,
+      );
 
-      const { data: invoice, error } = await supabase
-        .from('invoices')
-        .insert(invoiceData)
-        .select()
-        .single();
+      const { data: invoiceId, error } = await supabase.rpc('create_invoice_with_items', {
+        p_invoice: args.p_invoice as never,
+        p_items: args.p_items as never,
+      });
 
       if (error) throw error;
 
-      // Insert line items if provided
-      if (data.items.length > 0) {
-        const lineItems = data.items.map(item => ({
-          invoice_id: invoice.id,
-          item_id: item.item_id || null,
-          serial_number: item.serial_number || null,
-          description: item.description,
-          unit_pack: item.unit_pack || null,
-          category: item.category || null,
-          weight_kg: item.weight_kg || null,
-          volume_m3: item.volume_m3 || null,
-          batch_number: item.batch_number || null,
-          mfg_date: item.mfg_date || null,
-          expiry_date: item.expiry_date || null,
-          unit_price: item.unit_price,
-          quantity: item.quantity,
-          total_price: item.total_price,
-        }));
+      const { data: invoice, error: readError } = await supabase
+        .from('invoices')
+        .select('*')
+        .eq('id', invoiceId as string)
+        .single();
 
-        const { error: itemsError } = await supabase
-          .from('invoice_line_items')
-          .insert(lineItems);
-
-        if (itemsError) throw itemsError;
-      }
+      if (readError) throw readError;
 
       return mapDbToInvoice(invoice);
     },
@@ -266,9 +246,11 @@ export function useFullUpdateInvoice() {
 
   return useMutation({
     mutationFn: async ({ id, formData }: { id: string; formData: InvoiceFormData }) => {
-      const totalPrice = formData.items.reduce((sum, item) => sum + item.total_price, 0);
-      const totalWeight = formData.items.reduce((sum, item) => sum + (item.weight_kg || 0), 0) || null;
-      const totalVolume = formData.items.reduce((sum, item) => sum + (item.volume_m3 || 0), 0) || null;
+      // weight_kg/volume_m3 are PER UNIT; the previous reducers summed them
+      // without multiplying by quantity, understating every invoice's weight.
+      const { totalPrice, totalWeightKg, totalVolumeM3 } = computeInvoiceTotals(formData.items);
+      const totalWeight = totalWeightKg || null;
+      const totalVolume = totalVolumeM3 || null;
 
       const { data: invoice, error } = await supabase
         .from('invoices')
@@ -552,6 +534,12 @@ export function useInvoiceByRequisitionId(requisitionId: string | undefined) {
         .select('id, invoice_number, status')
         .eq('requisition_id', requisitionId)
         .eq('workspace_id', workspaceId)
+        // The uniqueness index is partial (it excludes cancelled), so a
+        // re-invoiced requisition legitimately has several rows. Without this
+        // filter and limit, .maybeSingle() throws on the second one.
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (error) throw error;
       return data;
@@ -574,14 +562,34 @@ export function useReadyRequisitions() {
         .from('requisitions')
         .select('*')
         .eq('workspace_id', workspaceId!)
-        .eq('status', 'approved')
+        // NOT `.eq('status','approved')`. Approving a requisition fires
+        // auto_compute_packaging_trigger, which rewrites NEW.status to
+        // 'packaged' in the same statement — so a requisition is never stored
+        // as 'approved' and an approved-only filter always returned zero rows.
+        // That is why this list has always been empty and why no invoice has
+        // ever carried a requisition_id.
+        .in('status', INVOICEABLE_STATUSES)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
       if (!requisitions?.length) return [];
 
+      // Exclude requisitions that already have a live invoice. Without this the
+      // wizard happily offers an already-invoiced requisition, and the RPC then
+      // returns the existing invoice instead of the new one the user expected.
+      const { data: invoiced } = await supabase
+        .from('invoices')
+        .select('requisition_id')
+        .eq('workspace_id', workspaceId!)
+        .neq('status', 'cancelled')
+        .in('requisition_id', requisitions.map(r => r.id));
+
+      const invoicedIds = new Set((invoiced ?? []).map(row => row.requisition_id));
+      const available = requisitions.filter(r => !invoicedIds.has(r.id));
+      if (!available.length) return [];
+
       // Fetch facilities separately (no FK relationship on requisitions table)
-      const facilityIds = [...new Set(requisitions.map(r => r.facility_id))];
+      const facilityIds = [...new Set(available.map(r => r.facility_id))];
       const { data: facilities } = await supabase
         .from('facilities')
         .select('id, name, address, lga')
@@ -590,7 +598,7 @@ export function useReadyRequisitions() {
 
       const facilitiesMap = new Map(facilities?.map(f => [f.id, f]));
 
-      return requisitions.map(req => ({
+      return available.map(req => ({
         ...req,
         facility: facilitiesMap.get(req.facility_id) || null,
       }));

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { FileText, Loader2, CheckCircle2, MapPin, Calendar, Trash2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +25,12 @@ import { cn } from '@/lib/utils';
 import { useReadyRequisitions, useCreateInvoice } from '@/hooks/useInvoices';
 import { useRequisition } from '@/hooks/useRequisitions';
 import { useWarehouses } from '@/hooks/useWarehouses';
+import { useItems } from '@/hooks/useItems';
+import {
+  buildInvoicePayloadFromRequisition,
+  type CatalogFields,
+} from '@/lib/requisition-to-invoice';
+import type { ItemCategory } from '@/types/items';
 import type { Invoice, InvoiceFormData } from '@/types/invoice';
 import type { InvoiceDisplayContext } from './PackagingStep';
 
@@ -36,6 +42,14 @@ interface EditableLineItem {
   unit_price: number;
   weight_kg?: number;
   volume_m3?: number;
+  /**
+   * Catalog identity carried through from requisition_items.item_id. Previously
+   * dropped here, which left invoice_line_items.item_id null even when the
+   * requisition knew exactly which catalog row each line was.
+   */
+  item_id?: string;
+  category?: ItemCategory;
+  serial_number?: string;
 }
 
 let nextItemId = 0;
@@ -60,28 +74,60 @@ export function ReadyRequestForm({ onClose, preSelectedRequisitionId, editingInv
   const { data: requisitions, isLoading: reqLoading } = useReadyRequisitions();
   const { data: selectedReq, isLoading: detailLoading } = useRequisition(selectedReqId || '');
   const { data: warehousesData } = useWarehouses();
+  // Shares a react-query key with the other catalog consumers, so this is
+  // usually a cache hit. Explicit page size avoids PostgREST's silent 1000 cap.
+  const { data: itemsData } = useItems(undefined, 0, 5000);
   const createInvoice = useCreateInvoice();
 
   const warehouses = warehousesData?.warehouses || [];
 
-  // Populate editable items when requisition loads
+  const catalogById = useMemo(() => {
+    const map = new Map<string, CatalogFields>();
+    for (const item of itemsData?.items ?? []) {
+      map.set(item.id, {
+        id: item.id,
+        category: item.category,
+        unit_pack: item.unit_pack,
+        unit_price: item.unit_price,
+        weight_kg: item.weight_kg,
+        volume_m3: item.volume_m3,
+        serial_number: item.product_code ?? item.serial_number,
+        program: item.program,
+      });
+    }
+    return map;
+  }, [itemsData]);
+
+  /**
+   * Seeded from the SAME builder the one-click and bulk paths use, so the
+   * wizard cannot produce a different invoice from the same requisition.
+   */
   useEffect(() => {
     if (selectedReq?.items && selectedReq.items.length > 0) {
+      const { formData: built } = buildInvoicePayloadFromRequisition({
+        requisition: selectedReq,
+        items: selectedReq.items,
+        catalog: catalogById,
+        workspaceId: '',
+      });
       setEditableItems(
-        selectedReq.items.map(item => ({
-          id: item.id || generateTempId(),
-          description: item.item_name,
+        built.items.map(item => ({
+          id: generateTempId(),
+          description: item.description,
           quantity: item.quantity,
-          unit: item.unit || '',
+          unit: item.unit_pack || '',
           unit_price: item.unit_price || 0,
           weight_kg: item.weight_kg ?? undefined,
           volume_m3: item.volume_m3 ?? undefined,
+          item_id: item.item_id,
+          category: item.category,
+          serial_number: item.serial_number,
         }))
       );
     } else if (selectedReq && (!selectedReq.items || selectedReq.items.length === 0)) {
       setEditableItems([]);
     }
-  }, [selectedReq]);
+  }, [selectedReq, catalogById]);
 
   // Pre-fill warehouse from requisition
   useEffect(() => {
@@ -115,16 +161,29 @@ export function ReadyRequestForm({ onClose, preSelectedRequisitionId, editingInv
     handleSubmit();
   };
 
-  const handleSubmit = async () => {
-    if (!selectedReq || !warehouseId || validItems.length === 0) return;
+  /**
+   * Header fields come from the shared builder (program, ref_number, notes);
+   * line items come from what the user actually edited on screen.
+   */
+  const buildFormData = (items: EditableLineItem[]): InvoiceFormData | null => {
+    if (!selectedReq) return null;
+    const { formData: built } = buildInvoicePayloadFromRequisition({
+      requisition: selectedReq,
+      items: selectedReq.items ?? [],
+      catalog: catalogById,
+      workspaceId: '',
+      warehouseIdOverride: warehouseId,
+    });
 
-    const formData: InvoiceFormData = {
-      requisition_id: selectedReq.id,
+    return {
+      ...built,
       warehouse_id: warehouseId,
-      facility_id: selectedReq.facility_id,
-      notes: `Created from requisition ${selectedReq.requisition_number}`,
-      items: validItems.map(item => ({
+      items: items.map(item => ({
+        item_id: item.item_id,
+        serial_number: item.serial_number,
         description: item.description,
+        unit_pack: item.unit || undefined,
+        category: item.category,
         quantity: item.quantity,
         unit_price: item.unit_price,
         total_price: item.unit_price * item.quantity,
@@ -132,6 +191,13 @@ export function ReadyRequestForm({ onClose, preSelectedRequisitionId, editingInv
         volume_m3: item.volume_m3,
       })),
     };
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedReq || !warehouseId || validItems.length === 0) return;
+
+    const formData = buildFormData(validItems);
+    if (!formData) return;
 
     if (onSubmitData) {
       const selectedWarehouse = warehouses.find(w => w.id === warehouseId);
@@ -166,20 +232,8 @@ export function ReadyRequestForm({ onClose, preSelectedRequisitionId, editingInv
     // Toggle is only rendered when selectedReqId + editableItems + warehouseId are set,
     // so we can navigate immediately without re-checking those conditions.
     const selectedWarehouse = warehouses.find(w => w.id === warehouseId);
-    const formData: InvoiceFormData = {
-      requisition_id: selectedReq.id,
-      warehouse_id: warehouseId,
-      facility_id: selectedReq.facility_id,
-      notes: `Created from requisition ${selectedReq.requisition_number}`,
-      items: editableItems.map(item => ({
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        total_price: item.unit_price * item.quantity,
-        weight_kg: item.weight_kg,
-        volume_m3: item.volume_m3,
-      })),
-    };
+    const formData = buildFormData(editableItems);
+    if (!formData) return;
     const context: InvoiceDisplayContext = {
       sourceWarehouseName: selectedWarehouse?.name,
       sourceWarehouseCode: selectedWarehouse?.code,

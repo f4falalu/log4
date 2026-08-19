@@ -1,5 +1,5 @@
 import { Outlet, useLocation, NavLink } from 'react-router-dom';
-import { Settings, Users, Shield, MapPin, Link2, User, Map } from 'lucide-react';
+import { Settings, Users, Shield, MapPin, Link2, User, Map, Sparkles } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { SecondarySidebar, NavigationGroup } from '@/components/layout/SecondarySidebar';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
@@ -13,6 +13,7 @@ const settingsTabs = [
   { id: 'access-control', label: 'Access Control', icon: Shield, path: '/settings/access-control' },
   { id: 'locations', label: 'Locations', icon: MapPin, path: '/settings/locations' },
   { id: 'map', label: 'Map', icon: Map, path: '/settings/map' },
+  { id: 'ai', label: 'AI Configuration', icon: Sparkles, path: '/settings/ai' },
   { id: 'integration', label: 'Integration', icon: Link2, path: '/settings/integration' },
 ];
 
@@ -26,6 +27,7 @@ const sidebarGroups: NavigationGroup[] = [
       { label: 'Access Control', href: '/settings/access-control', icon: Shield },
       { label: 'Locations', href: '/settings/locations', icon: MapPin },
       { label: 'Map', href: '/settings/map', icon: Map },
+      { label: 'AI Configuration', href: '/settings/ai', icon: Sparkles },
       { label: 'Integration', href: '/settings/integration', icon: Link2 },
     ],
   },
@@ -41,6 +43,7 @@ function SettingsTabs() {
     if (path.includes('/members')) return 'members';
     if (path.includes('/locations')) return 'locations';
     if (path.includes('/map')) return 'map';
+    if (path.includes('/ai')) return 'ai';
     if (path.includes('/integration')) return 'integration';
     return 'general';
   }, [location.pathname]);
@@ -90,6 +93,7 @@ export default function SettingsLayout() {
     else if (path.includes('/access-control')) crumbs.push({ label: 'Access Control' });
     else if (path.includes('/locations')) crumbs.push({ label: 'Locations' });
     else if (path.includes('/map')) crumbs.push({ label: 'Map' });
+    else if (path.includes('/ai')) crumbs.push({ label: 'AI Configuration' });
     else if (path.includes('/integration')) crumbs.push({ label: 'Integration' });
     else if (path.includes('/general')) crumbs.push({ label: 'General' });
 

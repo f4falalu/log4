@@ -29,6 +29,12 @@ verify_jwt = true
 [functions.generate-vehicle-image]
 verify_jwt = true
 
+[functions.vehicle-copilot-analyze]
+verify_jwt = true
+
+[functions.requisition-extract]
+verify_jwt = true
+
 [functions.optimize-route]
 verify_jwt = true
 

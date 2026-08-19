@@ -36,6 +36,188 @@ export const preBatchKeys = {
 };
 
 // =====================================================
+// CONSIGNMENT EXPANSION
+// =====================================================
+// Item-level detail used to die at the batch boundary: conversion wrote
+// delivery_batches + batch_invoice_links and nothing else, so quantity,
+// weight, volume and program never reached the batch (`total_quantity` was
+// literally the facility count). Slot assignment was therefore placing
+// facilities rather than consignments, and load composition had no data
+// source at all.
+//
+// These expand the source documents into payload_items -- one row per
+// (batch, facility, source line). Invoice lines are canonical because the
+// invoice is the finalised document and carries the program; requisition
+// items are the fallback for batches that never went through invoicing.
+//
+// weight_kg / volume_m3 are PER UNIT on invoice_line_items, requisition_items
+// and payload_items alike, so they copy across directly and are multiplied by
+// quantity only when totalling.
+//
+
+type ConsignmentInvoice = {
+  id: string;
+  facility_id: string | null;
+  program_id: string | null;
+};
+
+async function expandInvoiceConsignments(
+  batchId: string,
+  workspaceId: string,
+  invoices: ConsignmentInvoice[],
+): Promise<number> {
+  const invoiceIds = invoices.map((inv) => inv.id);
+  if (invoiceIds.length === 0) return 0;
+
+  const { data: lines, error } = await supabase
+    .from('invoice_line_items')
+    .select('id, invoice_id, item_id, description, unit_pack, quantity, weight_kg, volume_m3')
+    .in('invoice_id', invoiceIds);
+
+  if (error) {
+    console.error('Failed to read invoice line items for consignments:', error);
+    return 0;
+  }
+  if (!lines || lines.length === 0) return 0;
+
+  const byInvoice = new Map(invoices.map((inv) => [inv.id, inv]));
+
+  const rows = lines.map((line: any) => {
+    const invoice = byInvoice.get(line.invoice_id);
+    return {
+      workspace_id:         workspaceId,
+      batch_id:             batchId,
+      facility_id:          invoice?.facility_id ?? null,
+      invoice_id:           line.invoice_id,
+      invoice_line_item_id: line.id,
+      item_id:              line.item_id ?? null,
+      program_id:           invoice?.program_id ?? null,
+      description:          line.description ?? null,
+      unit_pack:            line.unit_pack ?? null,
+      quantity:             line.quantity ?? 0,
+      weight_kg:            line.weight_kg ?? 0,
+      volume_m3:            line.volume_m3 ?? 0,
+      status:               'pending',
+      source:               'invoice',
+    };
+  });
+
+  const { error: insertError } = await supabase.from('payload_items').insert(rows);
+
+  if (insertError) {
+    console.error('Failed to write invoice consignments:', insertError);
+    return 0;
+  }
+  return rows.length;
+}
+
+async function expandRequisitionConsignments(
+  batchId: string,
+  workspaceId: string,
+  requisitionIds: string[],
+): Promise<number> {
+  if (requisitionIds.length === 0) return 0;
+
+  const { data: requisitions, error: reqError } = await supabase
+    .from('requisitions')
+    .select('id, facility_id, program_id')
+    .in('id', requisitionIds)
+    .eq('workspace_id', workspaceId);
+
+  if (reqError || !requisitions || requisitions.length === 0) {
+    if (reqError) console.error('Failed to read requisitions for consignments:', reqError);
+    return 0;
+  }
+
+  const { data: lines, error } = await supabase
+    .from('requisition_items')
+    .select(
+      'id, requisition_id, item_id, item_name, unit, quantity, qty_issued, weight_kg, volume_m3, temperature_required',
+    )
+    .in('requisition_id', requisitions.map((r: any) => r.id));
+
+  if (error) {
+    console.error('Failed to read requisition items for consignments:', error);
+    return 0;
+  }
+  if (!lines || lines.length === 0) return 0;
+
+  const byRequisition = new Map(requisitions.map((r: any) => [r.id, r]));
+
+  const rows = lines.map((line: any) => {
+    const requisition: any = byRequisition.get(line.requisition_id);
+    // An invoice states what is actually issued; mirror that preference here.
+    const quantity =
+      line.qty_issued != null && line.qty_issued > 0 ? line.qty_issued : line.quantity;
+    return {
+      workspace_id:         workspaceId,
+      batch_id:             batchId,
+      facility_id:          requisition?.facility_id ?? null,
+      requisition_id:       line.requisition_id,
+      requisition_item_id:  line.id,
+      item_id:              line.item_id ?? null,
+      program_id:           requisition?.program_id ?? null,
+      description:          line.item_name ?? null,
+      unit_pack:            line.unit ?? null,
+      quantity:             quantity ?? 0,
+      weight_kg:            line.weight_kg ?? 0,
+      volume_m3:            line.volume_m3 ?? 0,
+      temperature_required: line.temperature_required ?? false,
+      status:               'pending',
+      source:               'requisition',
+    };
+  });
+
+  const { error: insertError } = await supabase.from('payload_items').insert(rows);
+
+  if (insertError) {
+    console.error('Failed to write requisition consignments:', insertError);
+    return 0;
+  }
+  return rows.length;
+}
+
+/**
+ * Replace the placeholder aggregates on the batch with real figures derived
+ * from the consignments. `total_quantity` previously held the facility count.
+ */
+async function syncBatchTotalsFromConsignments(
+  batchId: string,
+  workspaceId: string,
+): Promise<void> {
+  const { data: rows, error } = await supabase
+    .from('payload_items')
+    .select('quantity, weight_kg, volume_m3')
+    .eq('batch_id', batchId);
+
+  if (error || !rows || rows.length === 0) return;
+
+  let totalQuantity = 0;
+  let totalWeight = 0;
+  let totalVolume = 0;
+  for (const row of rows) {
+    const quantity = Number(row.quantity) || 0;
+    totalQuantity += quantity;
+    totalWeight += (Number(row.weight_kg) || 0) * quantity;
+    totalVolume += (Number(row.volume_m3) || 0) * quantity;
+  }
+
+  const { error: updateError } = await supabase
+    .from('delivery_batches')
+    .update({
+      total_quantity: totalQuantity,
+      total_weight:   Math.round(totalWeight * 100) / 100,
+      total_volume:   Math.round(totalVolume * 1000) / 1000,
+    })
+    .eq('id', batchId)
+    .eq('workspace_id', workspaceId);
+
+  if (updateError) {
+    console.error('Failed to sync batch totals from consignments:', updateError);
+  }
+}
+
+// =====================================================
 // QUERY PRE-BATCHES (LIST)
 // =====================================================
 
@@ -448,12 +630,15 @@ export function useConvertPreBatchToBatch() {
         }
       }
 
-      // ── 5. Transition linked invoices → dispatched ─────────────────────────
-      // Fetch invoice IDs from requisitions that were just assigned
+      // ── 5. Transition linked invoices → dispatched, expand consignments ────
+      // facility_id and program_id are selected because both the link rows and
+      // the consignment lines need them.
+      let consignmentsWritten = 0;
+
       if (allRequisitionIds.length > 0) {
         const { data: linkedInvoices, error: invFetchError } = await supabase
           .from('invoices')
-          .select('id')
+          .select('id, facility_id, program_id')
           .in('requisition_id', allRequisitionIds)
           .eq('workspace_id', preBatch.workspace_id)
           .not('status', 'in', '("completed","cancelled")');
@@ -472,11 +657,14 @@ export function useConvertPreBatchToBatch() {
             // Non-fatal: batch and requisitions are committed; log and surface warning
             console.error('Failed to transition invoice statuses to dispatched:', invUpdateError);
           } else {
-            // Insert batch_invoice_links rows
-            const linkRows = invoiceIds.map((invId: string) => ({
+            // Insert batch_invoice_links rows. facility_id was previously left
+            // unset here, which stripped the facility dimension from the
+            // canonical batch↔invoice link.
+            const linkRows = linkedInvoices.map((inv: any) => ({
               workspace_id: preBatch.workspace_id,
               batch_id:     batch.id,
-              invoice_id:   invId,
+              invoice_id:   inv.id,
+              facility_id:  inv.facility_id ?? null,
             }));
             const { error: linkError } = await supabase
               .from('batch_invoice_links')
@@ -487,6 +675,26 @@ export function useConvertPreBatchToBatch() {
               console.error('Failed to create batch_invoice_links:', linkError);
             }
           }
+
+          consignmentsWritten = await expandInvoiceConsignments(
+            batch.id,
+            preBatch.workspace_id,
+            linkedInvoices,
+          );
+        }
+
+        // Fallback: batches that never went through invoicing still need
+        // consignments, otherwise quantity and program die here as before.
+        if (consignmentsWritten === 0) {
+          consignmentsWritten = await expandRequisitionConsignments(
+            batch.id,
+            preBatch.workspace_id,
+            allRequisitionIds,
+          );
+        }
+
+        if (consignmentsWritten > 0) {
+          await syncBatchTotalsFromConsignments(batch.id, preBatch.workspace_id);
         }
       }
 

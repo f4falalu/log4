@@ -541,3 +541,57 @@ export function getSubtypeById(id: string): VehicleType | undefined {
   }
   return undefined;
 }
+
+// =====================================================
+// CODE-BASED ACCESSORS
+// Codes (not ids) are the stable identifiers we hand to the AI Co-Pilot —
+// they read as meaningful English, so the model picks them more reliably.
+// =====================================================
+
+export function getCategoryByCode(code: string): VehicleCategory | undefined {
+  const target = code.trim().toUpperCase();
+  return VEHICLE_CATEGORIES.find((c) => c.code.toUpperCase() === target);
+}
+
+export function getSubtypeByCode(code: string): VehicleType | undefined {
+  const target = code.trim().toUpperCase();
+  for (const types of Object.values(SUBTYPES)) {
+    const found = types.find((t) => t.code?.toUpperCase() === target);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// =====================================================
+// AI PROMPT MANIFEST
+// =====================================================
+
+export interface TaxonomyManifestEntry {
+  category_code: string;
+  category_name: string;
+  description?: string;
+  types: { code: string; name: string; description?: string }[];
+}
+
+/**
+ * Compact category/type listing embedded in the Co-Pilot prompt and used to build
+ * the response JSON schema's enums, so the model can only return codes that exist.
+ */
+export const TAXONOMY_CODE_MANIFEST: TaxonomyManifestEntry[] = VEHICLE_CATEGORIES.map(
+  (category) => ({
+    category_code: category.code,
+    category_name: category.name,
+    description: category.description,
+    types: (SUBTYPES[category.id] ?? [])
+      .filter((t): t is VehicleType & { code: string } => Boolean(t.code))
+      .map((t) => ({ code: t.code, name: t.name, description: t.description })),
+  })
+);
+
+/** Every valid category code — used for the schema enum. */
+export const ALL_CATEGORY_CODES: string[] = VEHICLE_CATEGORIES.map((c) => c.code);
+
+/** Every valid vehicle type code — used for the schema enum. */
+export const ALL_TYPE_CODES: string[] = TAXONOMY_CODE_MANIFEST.flatMap((entry) =>
+  entry.types.map((t) => t.code)
+);

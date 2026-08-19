@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import type { MapFeatureCollection, VehicleMarkerProperties } from '@/types/live-map';
+import { resolveVehicleIconKey } from '@/lib/mapVehicleIcons';
 
 /**
  * Fetches vehicles with their assigned driver's GPS coordinates
@@ -19,7 +20,7 @@ export function useMapVehicles(enabled = true) {
       const { data, error } = await supabase
         .from('vehicles')
         .select(`
-          id, plate_number, type, model, status, capacity, max_weight,
+          id, plate_number, type, make, model, status, capacity, max_weight,
           current_driver_id,
           drivers!vehicles_current_driver_id_fkey (
             current_lat, current_lng, status
@@ -47,9 +48,12 @@ export function useMapVehicles(enabled = true) {
               id: v.id,
               plate: v.plate_number,
               type: v.type,
+              iconKey: resolveVehicleIconKey(v.type, v.make, v.model),
               isActive: v.status === 'in-use',
               utilization: 0,
               driverId: v.current_driver_id,
+              // This hook plots strictly from the assigned driver's coordinates.
+              positionSource: 'driver' as const,
             } as VehicleMarkerProperties,
           };
         });
@@ -59,7 +63,6 @@ export function useMapVehicles(enabled = true) {
         features,
       } as MapFeatureCollection<VehicleMarkerProperties>;
     },
-    enabled,
     refetchInterval: 30_000,
     staleTime: 15_000,
   });

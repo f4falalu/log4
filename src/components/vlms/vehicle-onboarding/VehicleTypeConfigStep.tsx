@@ -3,7 +3,7 @@
  *
  * Tabs:
  *   Left panel  — vehicle type carousel (< > swipe through subtypes)
- *   Right panel — Capacity | Specs | Interior | Slots & Tiers
+ *   Right panel — Capacity | Specs | Interior | Slots & Tiers | Tracker
  *
  * Changes from v3:
  *  - Dimensions input in metres (m), stored internally as cm
@@ -66,6 +66,7 @@ import {
 import { getSlotConstraints } from '@/lib/vlms/vehicleTaxonomy';
 import { AiDimensionButton } from '@/components/vlms/vehicle-configurator/AiDimensionButton';
 import { useLicensePlateUniqueness, useVinUniqueness } from '@/hooks/useVehicleUniquenessCheck';
+import { useAiSettings } from '@/hooks/settings/useAiSettings';
 import type { VehicleType, TierConfig } from '@/types/vlms-onboarding';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -724,21 +725,39 @@ function SpecsPanel() {
 
 // ─── Right panel: Interior tab ────────────────────────────────────────────────
 
-interface InteriorPanelProps {
-  interiorLengthM: string;
-  interiorWidthM: string;
-  interiorHeightM: string;
-  onInteriorChange: (field: 'length' | 'width' | 'height', value: string) => void;
-}
-
-function InteriorPanel({
-  interiorLengthM,
-  interiorWidthM,
-  interiorHeightM,
-  onInteriorChange,
-}: InteriorPanelProps) {
+function InteriorPanel() {
   const registrationData = useVehicleOnboardState((s) => s.registrationData);
   const updateRegistrationData = useVehicleOnboardState((s) => s.updateRegistrationData);
+  const capacityConfig = useVehicleOnboardState((s) => s.capacityConfig);
+  const updateCapacityConfig = useVehicleOnboardState((s) => s.updateCapacityConfig);
+
+  // Interior dimensions — entered in metres, stored as cm (same convention as the
+  // Capacity tab). Seeded from the store so Co-Pilot's values show up here.
+  const [interiorLengthM, setInteriorLengthM] = useState(
+    cmToM(capacityConfig.interior_dimensions?.length_cm),
+  );
+  const [interiorWidthM, setInteriorWidthM] = useState(
+    cmToM(capacityConfig.interior_dimensions?.width_cm),
+  );
+  const [interiorHeightM, setInteriorHeightM] = useState(
+    cmToM(capacityConfig.interior_dimensions?.height_cm),
+  );
+
+  const onInteriorChange = (field: 'length' | 'width' | 'height', value: string) => {
+    if (field === 'length') setInteriorLengthM(value);
+    else if (field === 'width') setInteriorWidthM(value);
+    else setInteriorHeightM(value);
+  };
+
+  // Commit to the store on blur — these reach vehicles.interior_*_cm on submit.
+  const handleInteriorBlur = () => {
+    const lCm = mToCm(interiorLengthM);
+    const wCm = mToCm(interiorWidthM);
+    const hCm = mToCm(interiorHeightM);
+    if (lCm > 0 && wCm > 0 && hCm > 0) {
+      updateCapacityConfig({ interior_dimensions: createDimensionalConfig(lCm, wCm, hCm) });
+    }
+  };
   const { stagedDocuments, stagedPhotos, addDocuments, addPhotos, removeDocument, removePhoto } =
     useOnboardingFilesStore();
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -790,6 +809,7 @@ function InteriorPanel({
                 placeholder={ph}
                 value={val}
                 onChange={(e) => onInteriorChange(field, e.target.value)}
+                onBlur={handleInteriorBlur}
                 className="h-8 text-sm"
               />
             </div>
@@ -819,104 +839,7 @@ function InteriorPanel({
 
       <Separator />
 
-      {/* Telemetry */}
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <Satellite className="h-3 w-3" />
-          Telemetry
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <Label className="text-xs">Provider</Label>
-            <Select
-              value={registrationData.telematics_provider || ''}
-              onValueChange={(v) => handleChange('telematics_provider', v)}
-            >
-              <SelectTrigger className="h-8 text-sm">
-                <SelectValue placeholder="Select" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="biko_native">RouteServe Native</SelectItem>
-                <SelectItem value="teltonika">Teltonika</SelectItem>
-                <SelectItem value="queclink">Queclink</SelectItem>
-                <SelectItem value="ruptela">Ruptela</SelectItem>
-                <SelectItem value="coban">Coban</SelectItem>
-                <SelectItem value="concox">Concox</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Device ID / IMEI</Label>
-            <Input
-              placeholder="350544508537246"
-              value={registrationData.telematics_id || ''}
-              onChange={(e) => handleChange('telematics_id', e.target.value)}
-              className="h-8 text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">SIM Number</Label>
-            <Input
-              placeholder="+234 801 234 5678"
-              value={registrationData.tracker_sim_number || ''}
-              onChange={(e) => handleChange('tracker_sim_number', e.target.value)}
-              className="h-8 text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Protocol</Label>
-            <Select
-              value={registrationData.tracker_protocol || ''}
-              onValueChange={(v) => handleChange('tracker_protocol', v)}
-            >
-              <SelectTrigger className="h-8 text-sm">
-                <SelectValue placeholder="Select" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="gprs">GPRS (2G)</SelectItem>
-                <SelectItem value="3g">3G</SelectItem>
-                <SelectItem value="4g">4G / LTE</SelectItem>
-                <SelectItem value="satellite">Satellite</SelectItem>
-                <SelectItem value="bluetooth">Bluetooth</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { id: 'gps',           label: 'GPS Location' },
-            { id: 'speed',         label: 'Speed Monitoring' },
-            { id: 'fuel_level',    label: 'Fuel Level' },
-            { id: 'temperature',   label: 'Temperature' },
-            { id: 'door_sensor',   label: 'Door Sensor' },
-            { id: 'engine_status', label: 'Engine Status' },
-          ].map((cap) => {
-            const capabilities = registrationData.tracker_capabilities || [];
-            const isChecked = capabilities.includes(cap.id as never);
-            return (
-              <div key={cap.id} className="flex items-center space-x-2">
-                <Checkbox
-                  id={`tc-${cap.id}`}
-                  checked={isChecked}
-                  onCheckedChange={(checked) => {
-                    const updated = checked
-                      ? [...capabilities, cap.id]
-                      : capabilities.filter((c) => c !== cap.id);
-                    handleChange('tracker_capabilities', updated);
-                  }}
-                />
-                <Label htmlFor={`tc-${cap.id}`} className="text-xs font-normal cursor-pointer">
-                  {cap.label}
-                </Label>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <Separator />
+      {/* Telemetry now lives in its own "Tracker" tab — see TrackerPanel. */}
 
       {/* Notes */}
       <div className="space-y-1">
@@ -1023,6 +946,203 @@ function InteriorPanel({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ─── Tracker / telematics integration ────────────────────────────────────────
+
+/** Device families we can accept a feed from. `biko_native` is the driver app. */
+const TRACKER_PROVIDERS = [
+  { value: 'biko_native', label: 'RouteServe Native (driver app)' },
+  { value: 'teltonika', label: 'Teltonika' },
+  { value: 'queclink', label: 'Queclink' },
+  { value: 'ruptela', label: 'Ruptela' },
+  { value: 'coban', label: 'Coban' },
+  { value: 'concox', label: 'Concox' },
+  { value: 'other', label: 'Other' },
+] as const;
+
+const TRACKER_PROTOCOLS = [
+  { value: 'gprs', label: 'GPRS (2G)' },
+  { value: '3g', label: '3G' },
+  { value: '4g', label: '4G / LTE' },
+  { value: 'satellite', label: 'Satellite' },
+  { value: 'bluetooth', label: 'Bluetooth' },
+] as const;
+
+const TRACKER_CAPABILITIES = [
+  { id: 'gps', label: 'GPS Location', hint: 'Position & heading' },
+  { id: 'speed', label: 'Speed', hint: 'Road speed telemetry' },
+  { id: 'fuel_level', label: 'Fuel Level', hint: 'Tank sensor' },
+  { id: 'temperature', label: 'Temperature', hint: 'Cold-chain probe' },
+  { id: 'door_sensor', label: 'Door Sensor', hint: 'Cargo door open/close' },
+  { id: 'engine_status', label: 'Engine Status', hint: 'Ignition on/off' },
+] as const;
+
+/** IMEIs are 15 digits. Warn rather than block — some devices report 16 or 17. */
+const isPlausibleImei = (value: string) => /^\d{15,17}$/.test(value.trim());
+
+function TrackerPanel() {
+  const registrationData = useVehicleOnboardState((s) => s.registrationData);
+  const updateRegistrationData = useVehicleOnboardState((s) => s.updateRegistrationData);
+
+  const handleChange = (field: string, value: unknown) =>
+    updateRegistrationData({ [field]: value });
+
+  const provider = registrationData.telematics_provider || '';
+  const deviceId = registrationData.telematics_id || '';
+  const capabilities = registrationData.tracker_capabilities || [];
+
+  // The driver app reports through the session, not a fitted device, so the
+  // hardware fields are meaningless for it.
+  const isNative = provider === 'biko_native';
+  const imeiWarning = deviceId.length > 0 && !isPlausibleImei(deviceId);
+
+  const toggleCapability = (id: string, checked: boolean) => {
+    const next = checked
+      ? [...capabilities, id as never]
+      : capabilities.filter((c) => c !== id);
+    handleChange('tracker_capabilities', next);
+  };
+
+  return (
+    <div className="space-y-4 pb-4">
+      <div className="space-y-1">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+          <Satellite className="h-3 w-3" />
+          Tracker Integration
+        </p>
+        <p className="text-[11px] text-muted-foreground leading-snug">
+          Link a GPS device to this vehicle. Optional — you can fit a tracker later
+          from the vehicle&apos;s detail page.
+        </p>
+      </div>
+
+      <div className="space-y-1">
+        <Label className="text-xs">Provider</Label>
+        <Select value={provider} onValueChange={(v) => handleChange('telematics_provider', v)}>
+          <SelectTrigger className="h-8 text-sm">
+            <SelectValue placeholder="No tracker fitted" />
+          </SelectTrigger>
+          <SelectContent>
+            {TRACKER_PROVIDERS.map((p) => (
+              <SelectItem key={p.value} value={p.value}>
+                {p.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {!provider && (
+        <div className="rounded-md border border-dashed border-border px-3 py-6 text-center">
+          <Satellite className="h-5 w-5 mx-auto mb-2 text-muted-foreground/60" />
+          <p className="text-xs text-muted-foreground">
+            No tracker configured. This vehicle will only appear on the live map when a
+            driver with the app is assigned to it.
+          </p>
+        </div>
+      )}
+
+      {provider && (
+        <>
+          <Separator />
+
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Device
+            </p>
+
+            {isNative ? (
+              <p className="text-[11px] text-muted-foreground leading-snug rounded-md bg-muted/50 px-3 py-2">
+                Positions come from the driver&apos;s phone during an active session — there
+                is no device to register.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Device ID / IMEI</Label>
+                  <Input
+                    placeholder="350544508537246"
+                    value={deviceId}
+                    onChange={(e) => handleChange('telematics_id', e.target.value)}
+                    inputMode="numeric"
+                    className="h-8 text-sm font-mono"
+                    aria-invalid={imeiWarning}
+                  />
+                  {imeiWarning && (
+                    <p className="text-[10px] text-amber-600 dark:text-amber-500">
+                      Expected 15 digits
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">SIM Number</Label>
+                  <Input
+                    placeholder="+234 801 234 5678"
+                    value={registrationData.tracker_sim_number || ''}
+                    onChange={(e) => handleChange('tracker_sim_number', e.target.value)}
+                    className="h-8 text-sm"
+                  />
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-xs">Protocol</Label>
+                  <Select
+                    value={registrationData.tracker_protocol || ''}
+                    onValueChange={(v) => handleChange('tracker_protocol', v)}
+                  >
+                    <SelectTrigger className="h-8 text-sm">
+                      <SelectValue placeholder="Select" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TRACKER_PROTOCOLS.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Capabilities
+              </p>
+              {capabilities.length > 0 && (
+                <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
+                  {capabilities.length} enabled
+                </Badge>
+              )}
+            </div>
+            <div className="space-y-2">
+              {TRACKER_CAPABILITIES.map((cap) => (
+                <div key={cap.id} className="flex items-start gap-2">
+                  <Checkbox
+                    id={`tc-${cap.id}`}
+                    checked={capabilities.includes(cap.id as never)}
+                    onCheckedChange={(checked) => toggleCapability(cap.id, checked === true)}
+                    className="mt-0.5"
+                  />
+                  <Label
+                    htmlFor={`tc-${cap.id}`}
+                    className="text-xs font-normal cursor-pointer leading-tight"
+                  >
+                    {cap.label}
+                    <span className="block text-[10px] text-muted-foreground">{cap.hint}</span>
+                  </Label>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -1389,6 +1509,64 @@ function SlotTierPanel() {
   );
 }
 
+// ─── Co-Pilot draft banner ────────────────────────────────────────────────────
+
+/**
+ * Shown when the user arrived here via Co-Pilot. Surfaces the model's own account
+ * of what it could not determine, plus any field it reported low confidence in, so
+ * the reviewer knows where to look rather than re-checking everything.
+ */
+function CopilotDraftBanner() {
+  const analysis = useVehicleOnboardState((s) => s.copilotAnalysis);
+  const { settings } = useAiSettings();
+  const [dismissed, setDismissed] = useState(false);
+
+  if (!analysis || dismissed) return null;
+
+  const LABELS: Record<string, string> = {
+    category: 'Category',
+    type: 'Vehicle type',
+    dimensions: 'Dimensions',
+    payload: 'Payload',
+    license_plate: 'License plate',
+    vin: 'VIN',
+    make_model: 'Make & model',
+    tiers: 'Slots & tiers',
+  };
+
+  const needsReview = Object.entries(analysis.confidence ?? {})
+    .filter(([, score]) => typeof score === 'number' && score < settings.confidence_threshold)
+    .map(([field]) => LABELS[field] ?? field);
+
+  return (
+    <div className="mx-4 mt-4 rounded-md border border-primary/30 bg-primary/[0.04] px-3 py-2.5 text-xs space-y-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="flex items-center gap-1.5 font-medium text-foreground">
+          <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
+          AI draft — review before saving
+        </p>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          aria-label="Dismiss AI draft notice"
+          className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {needsReview.length > 0 && (
+        <p className="text-muted-foreground">
+          <span className="font-medium text-foreground">Check these:</span>{' '}
+          {needsReview.join(', ')}
+        </p>
+      )}
+
+      {analysis.notes && <p className="text-muted-foreground">{analysis.notes}</p>}
+    </div>
+  );
+}
+
 // ─── Main: VehicleTypeConfigStep ──────────────────────────────────────────────
 
 export function VehicleTypeConfigStep() {
@@ -1396,11 +1574,6 @@ export function VehicleTypeConfigStep() {
   const [isCustomDialogOpen, setIsCustomDialogOpen] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [isAiProcessing, setIsAiProcessing] = useState(false);
-
-  // Interior dimensions stored in metres locally
-  const [interiorLengthM, setInteriorLengthM] = useState('');
-  const [interiorWidthM, setInteriorWidthM]   = useState('');
-  const [interiorHeightM, setInteriorHeightM] = useState('');
 
   const selectedCategory  = useVehicleOnboardState((s) => s.selectedCategory);
   const selectedType      = useVehicleOnboardState((s) => s.selectedType);
@@ -1433,12 +1606,6 @@ export function VehicleTypeConfigStep() {
     }
   };
 
-  const handleInteriorChange = (field: 'length' | 'width' | 'height', value: string) => {
-    if (field === 'length')      setInteriorLengthM(value);
-    else if (field === 'width')  setInteriorWidthM(value);
-    else                         setInteriorHeightM(value);
-  };
-
   // Mirror uniqueness checks in the footer gate
   const { isDuplicate: plateDup } = useLicensePlateUniqueness(registrationData.license_plate);
   const { isDuplicate: vinDup }   = useVinUniqueness(registrationData.vin ?? '');
@@ -1468,12 +1635,14 @@ export function VehicleTypeConfigStep() {
 
         {/* Right: 4-tab panel */}
         <div className="flex w-[420px] shrink-0 flex-col">
+          <CopilotDraftBanner />
           <Tabs defaultValue="specs" className="flex flex-col flex-1 min-h-0">
-            <TabsList className="mx-4 mt-4 grid grid-cols-4 shrink-0">
+            <TabsList className="mx-4 mt-4 grid grid-cols-5 shrink-0">
               <TabsTrigger value="configurator" className="text-[11px] px-1">Capacity</TabsTrigger>
               <TabsTrigger value="specs"        className="text-[11px] px-1">Specs</TabsTrigger>
               <TabsTrigger value="interior"     className="text-[11px] px-1">Interior</TabsTrigger>
               <TabsTrigger value="tiers"        className="text-[11px] px-1">Slots &amp; Tiers</TabsTrigger>
+              <TabsTrigger value="tracker"      className="text-[11px] px-1">Tracker</TabsTrigger>
             </TabsList>
 
             <TabsContent value="configurator" className="flex-1 overflow-y-auto px-4 pb-2 mt-3">
@@ -1488,16 +1657,15 @@ export function VehicleTypeConfigStep() {
             </TabsContent>
 
             <TabsContent value="interior" className="flex-1 overflow-y-auto px-4 pb-2 mt-3">
-              <InteriorPanel
-                interiorLengthM={interiorLengthM}
-                interiorWidthM={interiorWidthM}
-                interiorHeightM={interiorHeightM}
-                onInteriorChange={handleInteriorChange}
-              />
+              <InteriorPanel />
             </TabsContent>
 
             <TabsContent value="tiers" className="flex-1 overflow-y-auto px-4 pb-2 mt-3">
               <SlotTierPanel />
+            </TabsContent>
+
+            <TabsContent value="tracker" className="flex-1 overflow-y-auto px-4 pb-2 mt-3">
+              <TrackerPanel />
             </TabsContent>
           </Tabs>
 

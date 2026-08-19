@@ -37,7 +37,7 @@ import { useItems, useItemsStats } from '@/hooks/useItems';
 import { useAbilityContext } from '@/rbac';
 import type { Item, ItemCategory, ItemFilters, ItemProgram } from '@/types/items';
 import { ITEM_CATEGORIES } from '@/types/items';
-import { useProgrammeCategories } from '@/hooks/useProgrammeCategories';
+import { usePrograms } from '@/hooks/usePrograms';
 import { ItemsTable } from './components/ItemsTable';
 import { ItemsCardView } from './components/ItemsCardView';
 import { ItemsListView } from './components/ItemsListView';
@@ -81,7 +81,9 @@ export default function ItemsPage() {
   // Data fetching
   const { data, isLoading } = useItems(activeFilters, page, pageSize);
   const { data: stats } = useItemsStats();
-  const { data: programmeCategories = [] } = useProgrammeCategories();
+  const { data: programsData } = usePrograms({ status: 'active', skipMetrics: true });
+  // skipMetrics makes usePrograms return { programs }, not a bare array.
+  const programs = programsData?.programs || [];
 
   const items = data?.items || [];
   const totalItems = data?.total || 0;
@@ -307,7 +309,7 @@ export default function ItemsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Programs</SelectItem>
-                {programmeCategories.map((p) => (
+                {programs.map((p) => (
                   <SelectItem key={p.id} value={p.code}>
                     {p.name}
                   </SelectItem>

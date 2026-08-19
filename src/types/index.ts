@@ -1,11 +1,11 @@
 // Facility Types — now DB-driven via lookup tables.
 // These type aliases are kept as `string` for backward compatibility.
 // Actual values come from: facility_types, implementing_partners,
-// funding_sources, programme_categories, levels_of_care, zones tables.
+// funding_sources, programs, levels_of_care, zones tables.
 export type FacilityType = string;
 export type IPName = string;
 export type FundingSource = string;
-export type Programme = string;
+export type Program = string;
 export type LevelOfCare = string;
 export type ServiceZone = string;
 
@@ -27,10 +27,10 @@ export interface Facility {
   state: string; // Default: 'kano' (2)
   ip_name?: IPName; // (3) legacy single value — kept for backward compat
   funding_source?: FundingSource; // (4) legacy single value
-  programme?: Programme; // (5) legacy single value
+  program?: Program; // (5) legacy single value
   ip_names?: string[]; // (3) multiple implementing partners
   funding_sources?: string[]; // (4) multiple funding sources
-  programmes?: string[]; // (5) multiple programme categories
+  programs?: string[]; // (5) multiple program categories
   pcr_service: boolean; // (6)
   cd4_service: boolean; // (7)
   type_of_service?: string; // (8) - can be multiple, comma-separated
@@ -316,7 +316,7 @@ export interface CSVFacility {
   state?: string;
   ip_name?: string;
   funding_source?: string;
-  programme?: string;
+  program?: string;
   pcr_service?: string; // "Yes" or "No" in CSV
   cd4_service?: string; // "Yes" or "No" in CSV
   type_of_service?: string;
@@ -403,7 +403,7 @@ export interface VehiclePayloadUtilization {
 }
 
 export interface ProgramPerformance {
-  programme: string;
+  program: string;
   total_deliveries: number;
   total_facilities_served: number;
   total_items_delivered: number;
@@ -443,7 +443,7 @@ export interface FacilityCoverage {
   facilities_served: number;
   facilities_not_served: number;
   coverage_pct: number;
-  programme: string | null;
+  program: string | null;
   program_total_facilities: number | null;
   program_facilities_served: number | null;
   program_coverage_pct: number | null;
@@ -451,7 +451,7 @@ export interface FacilityCoverage {
 }
 
 export interface CostByProgram {
-  programme: string;
+  program: string;
   total_deliveries: number;
   total_fuel_cost: number;
   total_maintenance_cost: number;

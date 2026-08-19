@@ -13,6 +13,7 @@ import maplibregl from 'maplibre-gl';
 import { BaseLayer } from './BaseLayer';
 import type { MapFeatureCollection } from '@/types/live-map';
 import { tw, mapEntityColors } from '@/lib/colors';
+import { regularFont } from '@/lib/mapFonts';
 
 export interface FacilityMarkerProperties {
   id: string;
@@ -73,10 +74,10 @@ export class FacilityMarkerLayer extends BaseLayer<MapFeatureCollection<Facility
       id: `${LAYER_ID}-labels`,
       type: 'symbol',
       source: SOURCE_ID,
-      minzoom: 12,
+      minzoom: 9,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Open Sans Regular'],
+        'text-font': regularFont(this.map),
         'text-size': 10,
         'text-offset': [0, 1.4],
         'text-anchor': 'top',

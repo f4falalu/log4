@@ -180,7 +180,7 @@ function computeDiff(
 const FACILITY_COMPARABLE_FIELDS = [
   'name', 'address', 'lat', 'lng', 'type', 'phone', 'contact_person',
   'capacity', 'operating_hours', 'warehouse_code', 'state', 'ip_name',
-  'funding_source', 'programme', 'pcr_service', 'cd4_service',
+  'funding_source', 'program', 'pcr_service', 'cd4_service',
   'type_of_service', 'service_zone', 'level_of_care', 'lga', 'ward',
   'contact_name_pharmacy', 'designation', 'phone_pharmacy', 'email',
   'storage_capacity', 'zone_id',

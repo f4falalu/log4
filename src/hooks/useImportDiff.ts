@@ -26,7 +26,7 @@ export function useAllFacilitiesForDiff() {
         .select([
           'id', 'name', 'address', 'lat', 'lng', 'type', 'phone', 'contact_person',
           'capacity', 'operating_hours', 'warehouse_code', 'state', 'ip_name',
-          'funding_source', 'programme', 'ip_names', 'funding_sources', 'programmes',
+          'funding_source', 'program', 'ip_names', 'funding_sources', 'programs',
           'pcr_service', 'cd4_service', 'type_of_service', 'service_zone',
           'level_of_care', 'lga', 'ward', 'contact_name_pharmacy', 'designation',
           'phone_pharmacy', 'email', 'storage_capacity', 'zone_id',

@@ -7,12 +7,19 @@ import { VehicleCapacityCard } from './capacity/VehicleCapacityCard';
 import { CargoDimensionsSection } from './capacity/CargoDimensionsSection';
 import { TierConfigurationSection } from './capacity/TierConfigurationSection';
 import { AIMetadataSection } from './capacity/AIMetadataSection';
+import { ProgramCompositionCard } from './capacity/ProgramCompositionCard';
+import { useVehicleProgramSchedule } from '@/hooks/ilmd/useVehicleProgramLoad';
 
 interface VehicleCapacityTabProps {
   vehicle: VehicleWithRelations;
 }
 
 export function VehicleCapacityTab({ vehicle }: VehicleCapacityTabProps) {
+  // Live load composition for the vehicle's current batch, so this tab shows
+  // what is actually aboard rather than only static spec data.
+  const { data: schedule, isLoading: scheduleLoading } = useVehicleProgramSchedule(vehicle.id);
+  const currentComposition = schedule?.[0]?.composition;
+
   // Check if capacity data exists
   const hasCapacityData =
     vehicle.capacity_kg ||
@@ -38,6 +45,14 @@ export function VehicleCapacityTab({ vehicle }: VehicleCapacityTabProps) {
     <div className="space-y-6">
       {/* Top: 3-column stat cards */}
       <PayloadSummarySection vehicle={vehicle} />
+
+      {/* Live: which programs are aboard right now */}
+      <ProgramCompositionCard
+        composition={currentComposition}
+        isLoading={scheduleLoading}
+        title="Current Load Composition"
+        emptyLabel="No active batch loaded on this vehicle."
+      />
 
       {/* Bottom: 2-column side-by-side layout */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

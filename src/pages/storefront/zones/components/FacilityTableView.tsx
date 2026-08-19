@@ -43,7 +43,7 @@ interface FacilityRow {
   lat: number;
   lng: number;
   type: string;
-  programme: string | null;
+  program: string | null;
   ip_name: string | null;
   zone_name: string | null;
   zone_id: string | null;
@@ -85,7 +85,7 @@ function useFacilityAuditData() {
       // 1. Fetch facilities scoped to the current workspace
       const { data: facilities, error: facErr } = await supabase
         .from('facilities')
-        .select('id, name, level_of_care, lga, lat, lng, type, programme, ip_name, zone_id, zones:zone_id(id, name)')
+        .select('id, name, level_of_care, lga, lat, lng, type, program, ip_name, zone_id, zones:zone_id(id, name)')
         .eq('workspace_id', workspaceId!)
         .is('deleted_at', null)
         .order('name', { ascending: true });
@@ -138,7 +138,7 @@ function useFacilityAuditData() {
           lat: f.lat,
           lng: f.lng,
           type: f.type,
-          programme: f.programme,
+          program: f.program,
           ip_name: f.ip_name,
           zone_name: (f.zones as any)?.name || null,
           zone_id: f.zone_id,
@@ -394,7 +394,7 @@ export function FacilityTableView() {
                         <TooltipContent side="right" className="max-w-xs">
                           <div className="space-y-1 text-xs">
                             <p className="font-medium">{row.name}</p>
-                            {row.programme && <p>Programme: {row.programme}</p>}
+                            {row.program && <p>Program: {row.program}</p>}
                             {row.ip_name && <p>IP: {row.ip_name}</p>}
                             <p>Type: {row.type}</p>
                             <p>Coords: {row.lat.toFixed(4)}, {row.lng.toFixed(4)}</p>

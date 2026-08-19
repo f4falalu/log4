@@ -7,6 +7,7 @@ import type maplibregl from 'maplibre-gl';
 import { BaseLayer } from './BaseLayer';
 import type { MapFeatureCollection, DeliveryMarkerProperties, DriverStatus } from '@/types/live-map';
 import { statusColors, tw } from '@/lib/colors';
+import { boldFont, regularFont } from '@/lib/mapFonts';
 
 const LAYER_ID = 'delivery-markers';
 const SOURCE_ID = 'delivery-markers-source';
@@ -105,7 +106,7 @@ export class DeliveryMarkerLayer extends BaseLayer<MapFeatureCollection<Delivery
       minzoom: 10,
       layout: {
         'text-field': ['to-string', ['+', ['coalesce', ['get', 'currentStopIndex'], 0], 1]],
-        'text-font': ['Open Sans Bold'],
+        'text-font': boldFont(this.map),
         'text-size': [
           'interpolate',
           ['linear'],
@@ -125,10 +126,10 @@ export class DeliveryMarkerLayer extends BaseLayer<MapFeatureCollection<Delivery
       id: `${LAYER_ID}-labels`,
       type: 'symbol',
       source: SOURCE_ID,
-      minzoom: 13,
+      minzoom: 11,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Open Sans Regular'],
+        'text-font': regularFont(this.map),
         'text-size': 11,
         'text-offset': [0, 1.5],
         'text-anchor': 'top',

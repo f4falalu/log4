@@ -3,6 +3,8 @@
  * Hybrid data model combining driver_events (state) + driver_gps_events (position)
  */
 
+import type { VehicleIconKey } from '@/lib/mapVehicleIcons';
+
 // Driver status from the state machine (driver_events.driver_status)
 export type DriverStatus =
   | 'INACTIVE'
@@ -47,6 +49,23 @@ export interface LiveDriver {
   isOnline: boolean;
 }
 
+/**
+ * Where a vehicle's plotted position came from. A vehicle is only tracked live
+ * while it is on an active batch, so most of the fleet is placed by fallback —
+ * without this the map would imply a parked truck is reporting GPS.
+ */
+export type VehiclePositionSource =
+  /** Live GPS from the driver linked to this vehicle. */
+  | 'live'
+  /** Last known position of the driver linked to this vehicle. */
+  | 'driver'
+  /** The warehouse the vehicle's active batch departs from. */
+  | 'batch-warehouse'
+  /** The vehicle's home warehouse, or the facility it is stationed at. */
+  | 'depot'
+  /** No position could be resolved — not plotted. */
+  | 'none';
+
 // Live vehicle data
 export interface LiveVehicle {
   id: string;
@@ -55,6 +74,7 @@ export interface LiveVehicle {
   make?: string;
   model?: string;
   position: [number, number];
+  positionSource: VehiclePositionSource;
   capacity: number;
   utilization: number; // percentage
   driverId: string | null;
@@ -245,9 +265,17 @@ export interface VehicleMarkerProperties {
   id: string;
   plate: string;
   type: string;
+  /**
+   * Vehicle class the map renders a glyph for, resolved from `type`/make/model
+   * by `resolveVehicleIconKey`. Precomputed in the feed rather than matched in a
+   * style expression, because `type` is free-form.
+   */
+  iconKey: VehicleIconKey;
   utilization: number;
   isActive: boolean;
   driverId: string | null;
+  /** Distinguishes a live GPS fix from a last-known or depot placement. */
+  positionSource: VehiclePositionSource;
 }
 
 // Delivery marker properties

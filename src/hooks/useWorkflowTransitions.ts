@@ -9,6 +9,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
+import { getWorkspaceSettings } from '@/hooks/settings/useWorkspaceSettings';
+import { useGenerateInvoiceFromRequisition } from '@/hooks/useGenerateInvoiceFromRequisition';
 
 // =====================================================
 // REQUISITION WORKFLOW
@@ -17,6 +20,8 @@ import { useToast } from '@/hooks/use-toast';
 export function useTransitionRequisitionStatus() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { workspaceId } = useWorkspace();
+  const generateInvoice = useGenerateInvoiceFromRequisition();
 
   return useMutation({
     mutationFn: async ({
@@ -43,10 +48,38 @@ export function useTransitionRequisitionStatus() {
         if (error.message.includes('Invalid state transition')) throw new Error(error.message);
         throw error;
       }
+
+      // Auto-create a draft invoice on approval, when the workspace opts in.
+      //
+      // Client-side rather than a DB trigger: a trigger would have to
+      // re-implement the whole requisition -> invoice mapping in SQL (the exact
+      // duplication this feature removes), the pending->approved BEFORE UPDATE
+      // slot is already held by auto_compute_packaging_trigger, and it could not
+      // honour a caller-chosen warehouse. The usual "covers other approval
+      // paths" argument does not apply here: this hook is the only approval
+      // path in the app.
+      if (newStatus === 'approved' && workspaceId) {
+        try {
+          const { settings } = await getWorkspaceSettings(workspaceId);
+          if (settings.auto_invoice_on_approval) {
+            await generateInvoice.mutateAsync({ requisitionId });
+          }
+        } catch (autoError) {
+          // The approval itself succeeded; surface the invoice failure without
+          // rolling back or blocking the transition.
+          toast({
+            title: 'Approved, but the draft invoice was not created',
+            description: autoError instanceof Error ? autoError.message : 'Unknown error',
+            variant: 'destructive',
+          });
+        }
+      }
+
       return data;
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['requisition', variables.requisitionId] });
+      // Key is under the ['requisitions'] prefix now, so one invalidation covers
+      // the list, the detail panel and the ready list.
       queryClient.invalidateQueries({ queryKey: ['requisitions'] });
       toast({ title: 'Status updated', description: `Requisition status changed to ${variables.newStatus}` });
     },

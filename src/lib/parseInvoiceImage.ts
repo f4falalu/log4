@@ -1,4 +1,20 @@
-import Tesseract from 'tesseract.js';
+/**
+ * Invoice-specific OCR parsing.
+ *
+ * The Tesseract worker plumbing that used to live here now lives in
+ * src/lib/ocr/worker.ts, shared with the requisition document importer so both
+ * use one WASM instance. This module keeps the invoice-specific text scraping,
+ * and re-exports the worker entry points under their original names so the
+ * invoice upload form needs no changes.
+ *
+ * Note the parsing below is tightly coupled to one invoice layout (it anchors on
+ * an expiry-date column). It is deliberately NOT reused for requisitions, which
+ * go through the geometric grid reconstruction in src/lib/doc-extract instead.
+ */
+
+import { ocrImage, preloadOCRWorker } from '@/lib/ocr/worker';
+
+export { preloadOCRWorker };
 
 export interface OCRInvoiceResult {
   invoiceNumber: string | null;
@@ -17,47 +33,18 @@ export interface OCRInvoiceItem {
   total_price: number;
 }
 
-// Persistent worker — created once, reused across recognize calls to avoid
-// the ~2s WASM re-init cost on subsequent images.
-let workerPromise: Promise<Tesseract.Worker> | null = null;
-// Mutable slot so we can swap the progress callback without recreating the worker.
-let activeProgressCb: ((pct: number) => void) | null = null;
-
-function getWorker(): Promise<Tesseract.Worker> {
-  if (!workerPromise) {
-    workerPromise = Tesseract.createWorker('eng', 1 /* OEM.LSTM_ONLY */, {
-      logger: (m: { status: string; progress: number }) => {
-        if (m.status === 'recognizing text' && activeProgressCb) {
-          activeProgressCb(Math.round(m.progress * 100));
-        }
-      },
-    }).then(async (w) => {
-      await w.setParameters({
-        tessedit_pageseg_mode: Tesseract.PSM.SINGLE_BLOCK,
-      });
-      return w;
-    });
-  }
-  return workerPromise;
-}
-
-/** Call early (e.g. on component mount) to warm up the WASM worker in the background. */
-export function preloadOCRWorker(): void {
-  getWorker();
-}
-
+/**
+ * OCR an invoice image to raw text.
+ *
+ * Uses SINGLE_BLOCK segmentation, which suits receipt-shaped documents. The
+ * mode is applied per call because the worker is shared — see the note in
+ * src/lib/ocr/worker.ts.
+ */
 export async function ocrInvoiceImage(
   file: File,
-  onProgress: (pct: number) => void
+  onProgress: (pct: number) => void,
 ): Promise<string> {
-  activeProgressCb = onProgress;
-  try {
-    const worker = await getWorker();
-    const result = await worker.recognize(file);
-    return result.data.text;
-  } finally {
-    activeProgressCb = null;
-  }
+  return ocrImage(file, onProgress, 'single_block');
 }
 
 const MONTH_MAP: Record<string, string> = {

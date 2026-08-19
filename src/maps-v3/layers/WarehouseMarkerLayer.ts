@@ -13,6 +13,7 @@ import maplibregl from 'maplibre-gl';
 import { BaseLayer } from './BaseLayer';
 import type { MapFeatureCollection } from '@/types/live-map';
 import { tw, mapEntityColors } from '@/lib/colors';
+import { boldFont } from '@/lib/mapFonts';
 
 export interface WarehouseMarkerProperties {
   id: string;
@@ -73,10 +74,10 @@ export class WarehouseMarkerLayer extends BaseLayer<MapFeatureCollection<Warehou
       id: `${LAYER_ID}-labels`,
       type: 'symbol',
       source: SOURCE_ID,
-      minzoom: 10,
+      minzoom: 8,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Open Sans Bold'],
+        'text-font': boldFont(this.map),
         'text-size': 11,
         'text-offset': [0, 1.6],
         'text-anchor': 'top',

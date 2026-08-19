@@ -27,8 +27,11 @@ describe('Capacity Calculations', () => {
     });
 
     it('should round to 2 decimal places', () => {
+      // 333 * 222 * 111 = 8,205,786 cm3 = 8.205786 m3, which rounds to 8.21.
+      // The previous expectation of 8.18 was arithmetically wrong; it went
+      // unnoticed because no test runner was installed until now.
       const volume = calculateVolumeFromDimensions(333, 222, 111);
-      expect(volume).toBeCloseTo(8.18, 2);
+      expect(volume).toBeCloseTo(8.21, 2);
     });
 
     it('should throw error for zero or negative dimensions', () => {

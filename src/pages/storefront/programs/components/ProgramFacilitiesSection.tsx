@@ -32,16 +32,16 @@ interface ProgramFacilitiesSectionProps {
 export function ProgramFacilitiesSection({ program }: ProgramFacilitiesSectionProps) {
   const [isAddOpen, setIsAddOpen] = useState(false);
 
-  // Fetch facilities linked to this program (array containment on programmes[])
-  const { data, isLoading } = useFacilities({ programme: program.name });
+  // Fetch facilities linked to this program (array containment on programs[])
+  const { data, isLoading } = useFacilities({ program: program.name });
   const facilities = data?.facilities || [];
 
   const updateFacility = useUpdateFacility();
 
   const handleRemove = (facility: Facility) => {
-    const updated = (facility.programmes ?? []).filter((p) => p !== program.name);
+    const updated = (facility.programs ?? []).filter((p) => p !== program.name);
     updateFacility.mutate(
-      { id: facility.id, updates: { programmes: updated } },
+      { id: facility.id, updates: { programs: updated } },
       {
         onSuccess: () => toast.success(`Removed ${facility.name} from ${program.name}`),
       }
@@ -151,7 +151,7 @@ function AddFacilitiesToProgramDialog({
     });
   };
 
-  // Fetch all facilities (unfiltered by programme) to let user pick
+  // Fetch all facilities (unfiltered by program) to let user pick
   const { data, isLoading } = useFacilities(
     search ? { search } : undefined,
     0,
@@ -183,9 +183,9 @@ function AddFacilitiesToProgramDialog({
       await Promise.all(
         ids.map((id) => {
           const facility = allFacilities.find((f) => f.id === id);
-          const current = facility?.programmes ?? [];
+          const current = facility?.programs ?? [];
           const updated = current.includes(program.name) ? current : [...current, program.name];
-          return updateFacility.mutateAsync({ id, updates: { programmes: updated } });
+          return updateFacility.mutateAsync({ id, updates: { programs: updated } });
         })
       );
       toast.success(`Added ${ids.length} facility(ies) to ${program.name}`);

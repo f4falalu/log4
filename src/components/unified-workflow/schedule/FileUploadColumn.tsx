@@ -142,8 +142,11 @@ async function parseXLSX(file: File): Promise<string[]> {
 
 async function parsePDF(file: File): Promise<string[]> {
   const pdfjsLib = await import('pdfjs-dist');
+  // Minified worker, matching src/lib/doc-extract/pdf.ts and UploadItemsDialog.
+  // workerSrc is global and last-writer-wins, so all pdfjs entry points must
+  // resolve the same asset or the bundle ships two worker builds.
   pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-    'pdfjs-dist/build/pdf.worker.mjs',
+    'pdfjs-dist/build/pdf.worker.min.mjs',
     import.meta.url,
   ).toString();
   const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;

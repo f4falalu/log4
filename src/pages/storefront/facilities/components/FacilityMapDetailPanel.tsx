@@ -138,11 +138,11 @@ export function FacilityMapDetailPanel({
 
           <Separator />
 
-          {/* Programmes */}
-          <Section title="Programme">
+          {/* Programs */}
+          <Section title="Program">
             <div className="flex flex-wrap gap-2">
-              {facility.programme && (
-                <Badge variant="default">{facility.programme}</Badge>
+              {facility.program && (
+                <Badge variant="default">{facility.program}</Badge>
               )}
               {facility.level_of_care && (
                 <Badge variant="outline">{facility.level_of_care}</Badge>

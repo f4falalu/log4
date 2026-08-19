@@ -262,7 +262,15 @@ export const useVehiclesStore = create<VehiclesState>()(
 
           // Convert empty strings to null for date fields and unique-constrained optional fields
           const dateFields = ['acquisition_date', 'warranty_expiry', 'insurance_expiry', 'registration_expiry'] as const;
-          const nullableFields = [...dateFields, 'vin'] as const;
+          // tracker_protocol is CHECK-constrained to a known set, so an empty string
+          // from a cleared Select has to become NULL rather than reach the DB.
+          const nullableFields = [
+            ...dateFields,
+            'vin',
+            'tracker_protocol',
+            'telematics_provider',
+            'telematics_id',
+          ] as const;
           const sanitizedCreateData = { ...data } as any;
           for (const field of nullableFields) {
             if (sanitizedCreateData[field] === '') {
@@ -272,16 +280,15 @@ export const useVehiclesStore = create<VehiclesState>()(
 
           // Destructure vehicle_type to remap it to the DB column 'type'.
           // Also strip fields that don't exist as DB columns: taxonomy FKs with non-UUID
-          // static IDs, telemetry tracker fields (tracker_*), and vehicle outer-body
-          // dimension fields (vehicle_*_cm) — none of these are in the vehicles table.
+          // static IDs, and vehicle outer-body dimension fields (vehicle_*_cm) — neither
+          // is in the vehicles table.
           // Also map cargo_capacity to capacity for the public.vehicles table.
+          // tracker_* columns were added in 20260815000002_add_vehicle_tracker_columns.sql,
+          // so they now pass straight through instead of being discarded.
           const {
             vehicle_type: vType,
             category_id: _catId,
             vehicle_type_id: _vtId,
-            tracker_sim_number: _trackerSim,
-            tracker_protocol: _trackerProto,
-            tracker_capabilities: _trackerCaps,
             vehicle_length_cm: _vLenCm,
             vehicle_width_cm: _vWidCm,
             vehicle_height_cm: _vHgtCm,
@@ -362,7 +369,15 @@ export const useVehiclesStore = create<VehiclesState>()(
 
           // Convert empty strings to null for date fields and unique-constrained optional fields
           const dateFields = ['acquisition_date', 'warranty_expiry', 'insurance_expiry', 'registration_expiry'] as const;
-          const nullableFields = [...dateFields, 'vin'] as const;
+          // tracker_protocol is CHECK-constrained to a known set, so an empty string
+          // from a cleared Select has to become NULL rather than reach the DB.
+          const nullableFields = [
+            ...dateFields,
+            'vin',
+            'tracker_protocol',
+            'telematics_provider',
+            'telematics_id',
+          ] as const;
           const sanitizedData = { ...data } as any;
           for (const field of nullableFields) {
             if (sanitizedData[field] === '') {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Upload, FileText, Check, AlertTriangle, ChevronLeft, ArrowRight, Download, FileSpreadsheet, Trash2, ImageIcon, Pencil, X } from 'lucide-react';
+import { Upload, FileText, Check, AlertTriangle, ChevronLeft, ArrowRight, Download, FileSpreadsheet, Trash2, ImageIcon, Pencil, X, Plus, Loader2, Copy } from 'lucide-react';
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
 import { ocrInvoiceImage, parseInvoiceText, preloadOCRWorker } from '@/lib/parseInvoiceImage';
@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
 import {
   Select,
@@ -38,9 +37,13 @@ import { ITEM_CATEGORIES } from '@/types/items';
 import type { ItemCategory } from '@/types/items';
 import type { InvoiceDisplayContext } from './PackagingStep';
 
-type UploadStep = 'upload' | 'ai_parsing' | 'mapping' | 'preview';
+type UploadStep = 'upload' | 'mapping' | 'preview';
 
-interface ParsedInvoiceItem {
+const SHEET_EXTENSIONS = ['csv', 'xlsx', 'xls'];
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'heic'];
+
+/** A line item before it is attributed to a page. */
+interface BaseInvoiceItem {
   row: number;
   description: string;
   quantity: number;
@@ -60,6 +63,14 @@ interface ParsedInvoiceItem {
   matchScore?: number;
 }
 
+interface ParsedInvoiceItem extends BaseInvoiceItem {
+  /** Stable identity across page rebuilds — `${pageId}:${index}`. */
+  uid: string;
+  pageId: string;
+  /** Short page label shown when the invoice spans more than one file. */
+  sourceLabel: string;
+}
+
 interface ColumnMapping {
   description?: string;
   quantity?: string;
@@ -71,6 +82,26 @@ interface ColumnMapping {
   batch_number?: string;
   mfg_date?: string;
   expiry_date?: string;
+}
+
+/** One uploaded file = one page of the invoice. */
+interface UploadPage {
+  id: string;
+  file: File;
+  kind: 'sheet' | 'image';
+  status: 'parsing' | 'ready' | 'error';
+  error?: string;
+  progress: number;
+  statusText?: string;
+  // Sheet pages
+  headers: string[];
+  rawData: string[][];
+  mapping: ColumnMapping;
+  // Image (OCR) pages
+  previewUrl?: string;
+  ocrItems?: BaseInvoiceItem[];
+  invoiceNumber?: string | null;
+  refNumber?: string | null;
 }
 
 const FIELD_DEFINITIONS = [
@@ -115,6 +146,94 @@ function autoDetectMapping(headers: string[]): ColumnMapping {
   return mapping;
 }
 
+function classifyFile(file: File): 'sheet' | 'image' | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (file.type.startsWith('image/') || IMAGE_EXTENSIONS.includes(ext)) return 'image';
+  if (SHEET_EXTENSIONS.includes(ext)) return 'sheet';
+  return null;
+}
+
+function validateRow(row: string[], rowNum: number, mapping: ColumnMapping): BaseInvoiceItem {
+  const getValue = (colIdx?: string): string => {
+    if (!colIdx) return '';
+    const idx = parseInt(colIdx, 10);
+    return (idx >= 0 && idx < row.length) ? (row[idx]?.trim() || '') : '';
+  };
+  const getNum = (colIdx?: string): number | undefined => {
+    const val = getValue(colIdx);
+    if (!val) return undefined;
+    const num = parseFloat(val.replace(/[₦,]/g, ''));
+    return isNaN(num) ? undefined : num;
+  };
+
+  const description = getValue(mapping.description);
+  const quantity = getNum(mapping.quantity) ?? 0;
+  const unit_price = getNum(mapping.unit_price) ?? 0;
+  const errors: string[] = [];
+
+  if (!description) errors.push('Missing description');
+  if (quantity <= 0) errors.push('Invalid quantity');
+  if (unit_price < 0) errors.push('Invalid price');
+
+  return {
+    row: rowNum,
+    description,
+    quantity,
+    unit_price,
+    total_price: quantity * unit_price,
+    serial_number: getValue(mapping.serial_number) || undefined,
+    category: (() => {
+      const raw = getValue(mapping.category);
+      if (!raw) return undefined;
+      const matched = ITEM_CATEGORIES.find(c => c.toLowerCase() === raw.toLowerCase());
+      return matched || raw;
+    })(),
+    weight_kg: getNum(mapping.weight_kg),
+    volume_m3: getNum(mapping.volume_m3),
+    batch_number: getValue(mapping.batch_number) || undefined,
+    mfg_date: getValue(mapping.mfg_date) || undefined,
+    expiry_date: getValue(mapping.expiry_date) || undefined,
+    isValid: errors.length === 0,
+    errors,
+  };
+}
+
+/** Re-apply a user edit on top of a freshly-built item and re-validate. */
+function withEdit(item: ParsedInvoiceItem, edit: Partial<BaseInvoiceItem>): ParsedInvoiceItem {
+  const merged = { ...item, ...edit };
+  const qty = Number(merged.quantity) || 0;
+  const price = Number(merged.unit_price) || 0;
+  const errors: string[] = [];
+  if (!merged.description) errors.push('Missing description');
+  if (qty <= 0) errors.push('Invalid quantity');
+  return {
+    ...merged,
+    quantity: qty,
+    unit_price: price,
+    total_price: qty * price,
+    isValid: errors.length === 0,
+    errors,
+  };
+}
+
+function buildPageItems(page: UploadPage, pageIndex: number): ParsedInvoiceItem[] {
+  const sourceLabel = `P${pageIndex + 1}`;
+  const base: BaseInvoiceItem[] = page.kind === 'image'
+    ? (page.ocrItems ?? [])
+    : page.rawData.map((row, i) => validateRow(row, i + 2, page.mapping));
+
+  return base.map((item, i) => ({
+    ...item,
+    uid: `${page.id}:${i}`,
+    pageId: page.id,
+    sourceLabel,
+  }));
+}
+
+function pageItemCount(page: UploadPage): number {
+  return page.kind === 'image' ? (page.ocrItems?.length ?? 0) : page.rawData.length;
+}
+
 interface UploadFileFormProps {
   onClose: () => void;
   onSubmitData?: (formData: InvoiceFormData, packagingRequired: boolean, context: InvoiceDisplayContext) => void;
@@ -123,26 +242,26 @@ interface UploadFileFormProps {
 
 export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChange }: UploadFileFormProps) {
   const [step, setStep] = useState<UploadStep>('upload');
-  const [file, setFile] = useState<File | null>(null);
-  const [rawData, setRawData] = useState<string[][]>([]);
-  const [headers, setHeaders] = useState<string[]>([]);
-  const [columnMapping, setColumnMapping] = useState<ColumnMapping>({});
+  const [pages, setPages] = useState<UploadPage[]>([]);
+  const [activePageId, setActivePageId] = useState<string | null>(null);
   const [parsedItems, setParsedItems] = useState<ParsedInvoiceItem[]>([]);
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [warehouseId, setWarehouseId] = useState('');
   const [facilityId, setFacilityId] = useState('');
   const [packagingRequired, setPackagingRequired] = useState(false);
-  const [isOCRMode, setIsOCRMode] = useState(false);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
-  const [ocrStatus, setOcrStatus] = useState<string>('');
-  const [extractedInvoiceNumber, setExtractedInvoiceNumber] = useState<string | null>(null);
-  const [extractedRefNumber, setExtractedRefNumber] = useState<string | null>(null);
-  const [editingRow, setEditingRow] = useState<number | null>(null);
-  const [editValues, setEditValues] = useState<Partial<ParsedInvoiceItem>>({});
-  const imagePreviewRef = useRef<string | null>(null);
+  const [editingUid, setEditingUid] = useState<string | null>(null);
+  const [editValues, setEditValues] = useState<Partial<BaseInvoiceItem>>({});
+
+  // Pages are mutated from async parse loops — keep a synchronous mirror so those
+  // loops always read the freshest list without stale-closure surprises.
+  const pagesRef = useRef<UploadPage[]>([]);
+  const objectUrlsRef = useRef<string[]>([]);
+  const pageSeqRef = useRef(0);
+  // User edits / deletions survive re-mapping and page additions.
+  const editsRef = useRef<Record<string, Partial<BaseInvoiceItem>>>({});
+  const removedUidsRef = useRef<Set<string>>(new Set());
   const catalogItemsRef = useRef<Item[]>([]);
 
   const queryClient = useQueryClient();
@@ -153,8 +272,8 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
     queryClient.invalidateQueries({ queryKey: ['warehouses'] });
   }, [queryClient]);
 
-  const { data: warehousesData, isLoading: warehousesLoading } = useWarehouses();
-  const { data: facilitiesData, isLoading: facilitiesLoading } = useFacilities();
+  const { data: warehousesData } = useWarehouses();
+  const { data: facilitiesData } = useFacilities();
   const { data: itemsData } = useItems();
   const createInvoice = useCreateInvoice();
 
@@ -166,8 +285,36 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
   // Warm up the Tesseract worker in the background as soon as this form mounts.
   useEffect(() => { preloadOCRWorker(); }, []);
 
+  useEffect(() => () => {
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+    objectUrlsRef.current = [];
+  }, []);
+
   const warehouses = warehousesData?.warehouses || [];
   const facilities = facilitiesData?.facilities || [];
+
+  const commitPages = useCallback((updater: (prev: UploadPage[]) => UploadPage[]) => {
+    pagesRef.current = updater(pagesRef.current);
+    setPages(pagesRef.current);
+  }, []);
+
+  const updatePage = useCallback((id: string, patch: Partial<UploadPage>) => {
+    commitPages(prev => prev.map(p => (p.id === id ? { ...p, ...patch } : p)));
+  }, [commitPages]);
+
+  /** Rebuild the item list from every ready page, re-applying edits and deletions. */
+  const rebuildItems = useCallback(() => {
+    const items: ParsedInvoiceItem[] = [];
+    pagesRef.current.forEach((page, index) => {
+      if (page.status !== 'ready') return;
+      for (const item of buildPageItems(page, index)) {
+        if (removedUidsRef.current.has(item.uid)) continue;
+        const edit = editsRef.current[item.uid];
+        items.push(edit ? withEdit(item, edit) : item);
+      }
+    });
+    setParsedItems(items);
+  }, []);
 
   const parseCSVFile = async (f: File): Promise<string[][]> => {
     return new Promise((resolve, reject) => {
@@ -195,37 +342,74 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
     return data;
   };
 
-  const startOCRParsing = async (uploadedFile: File) => {
-    setIsProcessing(true);
-    setUploadProgress(0);
-    setOcrStatus('Loading OCR engine…');
-    setParseError(null);
+  const processSheetPage = async (page: UploadPage) => {
+    try {
+      updatePage(page.id, { progress: 20, statusText: 'Reading file…' });
+      const ext = page.file.name.split('.').pop()?.toLowerCase();
+      const data = ext === 'csv'
+        ? await parseCSVFile(page.file)
+        : await parseExcelFile(page.file);
 
-    const previewUrl = URL.createObjectURL(uploadedFile);
-    imagePreviewRef.current = previewUrl;
-    setImagePreviewUrl(previewUrl);
+      if (data.length < 2) {
+        throw new Error('File must have a header row and at least one data row');
+      }
+
+      const fileHeaders = data[0].map((h, i) => h?.trim() || `Column ${String.fromCharCode(65 + i)}`);
+      const fileData = data.slice(1).filter(row => row.some(cell => cell?.trim()));
+
+      // Reuse the mapping already chosen on an earlier sheet page with identical
+      // headers — multi-page invoices are almost always exported the same way.
+      const twin = pagesRef.current.find(p =>
+        p.id !== page.id &&
+        p.kind === 'sheet' &&
+        p.status === 'ready' &&
+        p.headers.length === fileHeaders.length &&
+        p.headers.every((h, i) => h === fileHeaders[i]),
+      );
+
+      updatePage(page.id, {
+        status: 'ready',
+        progress: 100,
+        statusText: undefined,
+        headers: fileHeaders,
+        rawData: fileData,
+        mapping: twin ? { ...twin.mapping } : autoDetectMapping(fileHeaders),
+      });
+    } catch (error) {
+      updatePage(page.id, {
+        status: 'error',
+        progress: 100,
+        error: error instanceof Error ? error.message : 'Failed to parse file',
+      });
+    }
+  };
+
+  const processImagePage = async (page: UploadPage) => {
+    const previewUrl = URL.createObjectURL(page.file);
+    objectUrlsRef.current.push(previewUrl);
+    updatePage(page.id, { previewUrl, statusText: 'Loading OCR engine…' });
 
     try {
-      setOcrStatus('Recognising text…');
-      const text = await ocrInvoiceImage(uploadedFile, (pct) => {
-        setUploadProgress(pct);
-        setOcrStatus(`Recognising text… ${pct}%`);
+      updatePage(page.id, { statusText: 'Recognising text…' });
+      const text = await ocrInvoiceImage(page.file, (pct) => {
+        updatePage(page.id, { progress: pct, statusText: `Recognising text… ${pct}%` });
       });
 
-      setOcrStatus('Extracting line items…');
+      updatePage(page.id, { statusText: 'Extracting line items…' });
       const { invoiceNumber, refNumber, items } = parseInvoiceText(text);
 
       if (items.length === 0) {
-        setParseError('Could not extract line items from this image. Try a higher-quality scan or use manual entry.');
-        setStep('upload');
+        updatePage(page.id, {
+          status: 'error',
+          progress: 100,
+          statusText: undefined,
+          error: 'Could not extract line items from this image. Try a higher-quality scan.',
+        });
         return;
       }
 
-      setExtractedInvoiceNumber(invoiceNumber);
-      setExtractedRefNumber(refNumber);
-
       const catalog = catalogItemsRef.current;
-      setParsedItems(items.map(item => {
+      const ocrItems: BaseInvoiceItem[] = items.map(item => {
         const errors: string[] = [];
         if (!item.description) errors.push('Missing description');
         if (item.quantity <= 0) errors.push('Invalid quantity');
@@ -248,93 +432,107 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
         return {
           ...item,
           // Auto-fill enriched fields from matched catalog item
-          category: matchedItem?.category ?? item.category,
-          weight_kg: matchedItem?.weight_kg ?? item.weight_kg,
-          volume_m3: matchedItem?.volume_m3 ?? item.volume_m3,
+          category: matchedItem?.category ?? undefined,
+          weight_kg: matchedItem?.weight_kg ?? undefined,
+          volume_m3: matchedItem?.volume_m3 ?? undefined,
           unit_pack: item.unit_pack ?? matchedItem?.unit_pack,
           matchedItem,
           matchScore,
           isValid: errors.length === 0,
           errors,
         };
-      }));
-      setStep('preview');
+      });
+
+      updatePage(page.id, {
+        status: 'ready',
+        progress: 100,
+        statusText: undefined,
+        ocrItems,
+        invoiceNumber,
+        refNumber,
+      });
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'OCR failed. Please try a clearer image.');
-      setStep('upload');
-    } finally {
-      setIsProcessing(false);
-      setOcrStatus('');
+      updatePage(page.id, {
+        status: 'error',
+        progress: 100,
+        statusText: undefined,
+        error: err instanceof Error ? err.message : 'OCR failed. Please try a clearer image.',
+      });
     }
   };
 
-  const processFile = async (uploadedFile: File) => {
+  /**
+   * Accept one or more files as additional invoice pages. Files are parsed
+   * sequentially — the OCR worker is a single shared instance.
+   */
+  const addFiles = useCallback(async (files: File[], origin: UploadStep) => {
+    const accepted: UploadPage[] = [];
+    const rejected: string[] = [];
+
+    for (const file of files) {
+      const kind = classifyFile(file);
+      if (!kind) {
+        rejected.push(file.name);
+        continue;
+      }
+      pageSeqRef.current += 1;
+      accepted.push({
+        id: `page-${pageSeqRef.current}`,
+        file,
+        kind,
+        status: 'parsing',
+        progress: 0,
+        headers: [],
+        rawData: [],
+        mapping: {},
+      });
+    }
+
+    setParseError(
+      rejected.length > 0
+        ? `Unsupported file${rejected.length > 1 ? 's' : ''}: ${rejected.join(', ')}. Use CSV, Excel, or an invoice image (PNG, JPG).`
+        : null,
+    );
+    if (accepted.length === 0) return;
+
+    commitPages(prev => [...prev, ...accepted]);
+    setActivePageId(accepted[0].id);
+    if (origin === 'upload') setStep('mapping');
+
     setIsProcessing(true);
-    setUploadProgress(0);
-    setParseError(null);
-
     try {
-      for (let i = 0; i <= 30; i += 10) {
-        await new Promise(resolve => setTimeout(resolve, 30));
-        setUploadProgress(i);
+      for (const page of accepted) {
+        if (page.kind === 'sheet') {
+          await processSheetPage(page);
+        } else {
+          await processImagePage(page);
+        }
       }
-
-      const ext = uploadedFile.name.split('.').pop()?.toLowerCase();
-      let data: string[][];
-
-      if (ext === 'csv') {
-        data = await parseCSVFile(uploadedFile);
-      } else if (ext === 'xlsx' || ext === 'xls') {
-        data = await parseExcelFile(uploadedFile);
-      } else {
-        throw new Error('Unsupported format. Use CSV or Excel (.xlsx/.xls).');
-      }
-
-      for (let i = 30; i <= 100; i += 10) {
-        await new Promise(resolve => setTimeout(resolve, 30));
-        setUploadProgress(i);
-      }
-
-      if (data.length < 2) {
-        throw new Error('File must have a header row and at least one data row');
-      }
-
-      const fileHeaders = data[0].map((h, i) => h?.trim() || `Column ${String.fromCharCode(65 + i)}`);
-      const fileData = data.slice(1).filter(row => row.some(cell => cell?.trim()));
-
-      setHeaders(fileHeaders);
-      setRawData(fileData);
-      setColumnMapping(autoDetectMapping(fileHeaders));
-      setStep('mapping');
-    } catch (error) {
-      setParseError(error instanceof Error ? error.message : 'Failed to parse file');
     } finally {
       setIsProcessing(false);
     }
-  };
 
-  const handleFile = useCallback((uploadedFile: File) => {
-    const ext = uploadedFile.name.split('.').pop()?.toLowerCase();
-    const isImage = uploadedFile.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'heic'].includes(ext || '');
-    setFile(uploadedFile);
-    if (isImage) {
-      setIsOCRMode(true);
-      setStep('ai_parsing');
-      startOCRParsing(uploadedFile);
-    } else if (['csv', 'xlsx', 'xls'].includes(ext || '')) {
-      setIsOCRMode(false);
-      processFile(uploadedFile);
-    } else {
-      setParseError('Unsupported file format. Use CSV, Excel, or an invoice image (PNG, JPG).');
+    if (origin === 'preview') {
+      // Sheets need mapping before their rows can join the invoice; images don't.
+      const needsMapping = accepted.some(p => {
+        const current = pagesRef.current.find(x => x.id === p.id);
+        return current?.kind === 'sheet' && current.status === 'ready';
+      });
+      if (needsMapping) {
+        setStep('mapping');
+      } else {
+        rebuildItems();
+      }
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commitPages, rebuildItems]);
 
   const handleDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files);
-    if (files.length > 0) handleFile(files[0]);
-  }, [handleFile]);
+    if (files.length > 0) void addFiles(files, 'upload');
+  }, [addFiles]);
 
   const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -348,132 +546,107 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files && files.length > 0) handleFile(files[0]);
-  }, [handleFile]);
+    if (files && files.length > 0) void addFiles(Array.from(files), 'upload');
+    e.target.value = '';
+  }, [addFiles]);
 
-  const handleMappingChange = (field: keyof ColumnMapping, value: string) => {
-    setColumnMapping(prev => ({
-      ...prev,
-      [field]: value === '__none__' ? undefined : value,
-    }));
+  const handleAddPagesInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    const origin: UploadStep = step === 'preview' ? 'preview' : 'mapping';
+    if (files && files.length > 0) void addFiles(Array.from(files), origin);
+    e.target.value = '';
+  }, [addFiles, step]);
+
+  const openAddPages = () => document.getElementById('invoice-add-pages')?.click();
+
+  const removePage = (id: string) => {
+    commitPages(prev => prev.filter(p => p.id !== id));
+    if (activePageId === id) {
+      setActivePageId(pagesRef.current[0]?.id ?? null);
+    }
+    if (pagesRef.current.length === 0) {
+      handleReset();
+      return;
+    }
+    if (step === 'preview') rebuildItems();
   };
 
-  const validateAndParseItem = (row: string[], rowNum: number): ParsedInvoiceItem => {
-    const getValue = (colIdx?: string): string => {
-      if (!colIdx) return '';
-      const idx = parseInt(colIdx, 10);
-      return (idx >= 0 && idx < row.length) ? (row[idx]?.trim() || '') : '';
-    };
-    const getNum = (colIdx?: string): number | undefined => {
-      const val = getValue(colIdx);
-      if (!val) return undefined;
-      const num = parseFloat(val.replace(/[₦,]/g, ''));
-      return isNaN(num) ? undefined : num;
-    };
+  const handleMappingChange = (field: keyof ColumnMapping, value: string) => {
+    if (!activePageId) return;
+    const page = pagesRef.current.find(p => p.id === activePageId);
+    if (!page) return;
+    updatePage(activePageId, {
+      mapping: { ...page.mapping, [field]: value === '__none__' ? undefined : value },
+    });
+  };
 
-    const description = getValue(columnMapping.description);
-    const quantity = getNum(columnMapping.quantity) ?? 0;
-    const unit_price = getNum(columnMapping.unit_price) ?? 0;
-    const errors: string[] = [];
-
-    if (!description) errors.push('Missing description');
-    if (quantity <= 0) errors.push('Invalid quantity');
-    if (unit_price < 0) errors.push('Invalid price');
-
-    return {
-      row: rowNum,
-      description,
-      quantity,
-      unit_price,
-      total_price: quantity * unit_price,
-      serial_number: getValue(columnMapping.serial_number) || undefined,
-      category: (() => {
-        const raw = getValue(columnMapping.category);
-        if (!raw) return undefined;
-        const matched = ITEM_CATEGORIES.find(c => c.toLowerCase() === raw.toLowerCase());
-        return matched || raw;
-      })(),
-      weight_kg: getNum(columnMapping.weight_kg),
-      volume_m3: getNum(columnMapping.volume_m3),
-      batch_number: getValue(columnMapping.batch_number) || undefined,
-      mfg_date: getValue(columnMapping.mfg_date) || undefined,
-      expiry_date: getValue(columnMapping.expiry_date) || undefined,
-      isValid: errors.length === 0,
-      errors,
-    };
+  const copyMappingToAllPages = () => {
+    const source = pagesRef.current.find(p => p.id === activePageId);
+    if (!source) return;
+    commitPages(prev => prev.map(p =>
+      p.kind === 'sheet' && p.id !== source.id ? { ...p, mapping: { ...source.mapping } } : p,
+    ));
   };
 
   const applyMapping = () => {
-    const items = rawData.map((row, index) => validateAndParseItem(row, index + 2));
-    setParsedItems(items);
+    rebuildItems();
     setStep('preview');
   };
 
-  const removeItem = (row: number) => {
-    setParsedItems(prev => prev.filter(item => item.row !== row));
+  const removeItem = (uid: string) => {
+    removedUidsRef.current.add(uid);
+    setParsedItems(prev => prev.filter(item => item.uid !== uid));
   };
 
   const startEdit = (item: ParsedInvoiceItem) => {
-    setEditingRow(item.row);
+    setEditingUid(item.uid);
     setEditValues({ ...item });
   };
 
   const saveEdit = () => {
-    if (editingRow === null) return;
-    setParsedItems(prev => prev.map(item => {
-      if (item.row !== editingRow) return item;
-      const qty = Number(editValues.quantity) || 0;
-      const price = Number(editValues.unit_price) || 0;
-      const desc = editValues.description ?? '';
-      const errors: string[] = [];
-      if (!desc) errors.push('Missing description');
-      if (qty <= 0) errors.push('Invalid quantity');
-      return {
-        ...item,
-        ...editValues,
-        quantity: qty,
-        unit_price: price,
-        total_price: qty * price,
-        isValid: errors.length === 0,
-        errors,
-      };
-    }));
-    setEditingRow(null);
+    if (editingUid === null) return;
+    editsRef.current[editingUid] = { ...editsRef.current[editingUid], ...editValues };
+    setParsedItems(prev => prev.map(item => (
+      item.uid === editingUid ? withEdit(item, editValues) : item
+    )));
+    setEditingUid(null);
     setEditValues({});
   };
 
   const cancelEdit = () => {
-    setEditingRow(null);
+    setEditingUid(null);
     setEditValues({});
   };
 
   const handleReset = () => {
     setStep('upload');
-    setFile(null);
-    setRawData([]);
-    setHeaders([]);
-    setColumnMapping({});
+    commitPages(() => []);
+    setActivePageId(null);
     setParsedItems([]);
-    setUploadProgress(0);
     setParseError(null);
-    setIsOCRMode(false);
-    setOcrStatus('');
-    setExtractedInvoiceNumber(null);
-    setExtractedRefNumber(null);
-    setEditingRow(null);
+    setEditingUid(null);
     setEditValues({});
-    if (imagePreviewRef.current) {
-      URL.revokeObjectURL(imagePreviewRef.current);
-      imagePreviewRef.current = null;
-    }
-    setImagePreviewUrl(null);
+    editsRef.current = {};
+    removedUidsRef.current = new Set();
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+    objectUrlsRef.current = [];
   };
 
-  const requiredFieldsMapped = useMemo(() => {
-    return FIELD_DEFINITIONS
-      .filter(f => f.required)
-      .every(f => columnMapping[f.key as keyof ColumnMapping] !== undefined);
-  }, [columnMapping]);
+  const activePage = pages.find(p => p.id === activePageId) ?? null;
+  const sheetPages = pages.filter(p => p.kind === 'sheet' && p.status === 'ready');
+  const readyPages = pages.filter(p => p.status === 'ready');
+  const detectedItemCount = readyPages.reduce((sum, p) => sum + pageItemCount(p), 0);
+
+  const unmappedPages = useMemo(() => sheetPages.filter(page =>
+    FIELD_DEFINITIONS.some(f => f.required && page.mapping[f.key as keyof ColumnMapping] === undefined),
+  ), [sheetPages]);
+
+  const canContinue = !isProcessing && readyPages.length > 0 && unmappedPages.length === 0;
+
+  const extractedInvoiceNumber = pages.find(p => p.invoiceNumber)?.invoiceNumber ?? null;
+  const extractedRefNumber = pages.find(p => p.refNumber)?.refNumber ?? null;
+  const hasOCRPage = pages.some(p => p.kind === 'image');
+  const isMultiPage = pages.length > 1;
 
   const validItems = parsedItems.filter(item => item.isValid);
   const invalidCount = parsedItems.filter(item => !item.isValid).length;
@@ -481,12 +654,15 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
   const handleSubmit = async () => {
     if (validItems.length === 0 || !warehouseId || !facilityId) return;
 
+    const sourceNames = pages.filter(p => p.status === 'ready').map(p => p.file.name);
     const formData: InvoiceFormData = {
       warehouse_id: warehouseId,
       facility_id: facilityId,
       ...(extractedInvoiceNumber ? { invoice_number: extractedInvoiceNumber } : {}),
       ...(extractedRefNumber ? { ref_number: extractedRefNumber } : {}),
-      notes: `Imported from ${file?.name || 'uploaded file'}`,
+      notes: sourceNames.length > 0
+        ? `Imported from ${sourceNames.length} file${sourceNames.length > 1 ? 's' : ''}: ${sourceNames.join(', ')}`
+        : 'Imported from uploaded file',
       items: validItems.map(item => ({
         description: item.description,
         quantity: item.quantity,
@@ -541,14 +717,76 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
     URL.revokeObjectURL(url);
   };
 
+  const pagesStrip = (
+    <div className="flex items-center gap-2 flex-wrap">
+      {pages.map((page, index) => {
+        const isActive = page.id === activePageId;
+        const PageIcon = page.kind === 'image' ? ImageIcon : FileSpreadsheet;
+        const needsMapping = page.kind === 'sheet' && page.status === 'ready'
+          && FIELD_DEFINITIONS.some(f => f.required && page.mapping[f.key as keyof ColumnMapping] === undefined);
+        return (
+          <div
+            key={page.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => setActivePageId(page.id)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setActivePageId(page.id); }}
+            className={cn(
+              'group flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs cursor-pointer transition-colors',
+              isActive ? 'border-primary bg-primary/5' : 'hover:border-primary/40',
+              page.status === 'error' && 'border-destructive/60 bg-destructive/5',
+            )}
+          >
+            {page.status === 'parsing'
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+              : <PageIcon className="h-3.5 w-3.5 text-muted-foreground" />}
+            <span className="font-medium">Page {index + 1}</span>
+            <span className="max-w-[110px] truncate text-muted-foreground">{page.file.name}</span>
+            {page.status === 'ready' && (
+              <Badge variant="secondary" className="h-4 px-1 text-[10px]">{pageItemCount(page)}</Badge>
+            )}
+            {needsMapping && (
+              <span className="h-1.5 w-1.5 rounded-full bg-destructive" title="Needs mapping" />
+            )}
+            {page.status === 'error' && <AlertTriangle className="h-3.5 w-3.5 text-destructive" />}
+            <button
+              type="button"
+              aria-label={`Remove page ${index + 1}`}
+              className="ml-0.5 text-muted-foreground hover:text-destructive"
+              onClick={(e) => { e.stopPropagation(); removePage(page.id); }}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        );
+      })}
+
+      <Button variant="outline" size="sm" onClick={openAddPages} disabled={isProcessing}>
+        <Plus className="h-4 w-4 mr-1" />
+        Add page
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="flex flex-col max-h-[70vh]">
-      <div className="flex-1 overflow-hidden">
+    <div className="flex flex-col">
+      {/* Shared picker used by "Add page" in both the mapping and preview steps */}
+      <input
+        id="invoice-add-pages"
+        type="file"
+        multiple
+        accept=".csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp"
+        onChange={handleAddPagesInput}
+        className="hidden"
+      />
+
+      <div className="flex-1">
         {/* Step 1: Upload */}
         {step === 'upload' && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Upload a CSV/Excel file or an invoice image (PNG, JPG) — images are parsed automatically with OCR.
+              Upload one or more CSV/Excel files or invoice images (PNG, JPG). Multi-page invoices can be
+              uploaded together — every page is merged into a single invoice, and you can add more pages later.
             </p>
 
             <div className="flex items-center gap-2">
@@ -575,17 +813,18 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
               <input
                 id="invoice-file-upload"
                 type="file"
+                multiple
                 accept=".csv,.xlsx,.xls,.png,.jpg,.jpeg,.webp"
                 onChange={handleFileInput}
                 className="hidden"
               />
               <Upload className={cn('h-10 w-10 mb-3', isDragging ? 'text-primary' : 'text-muted-foreground')} />
               {isDragging ? (
-                <p className="text-primary font-medium">Drop the file here...</p>
+                <p className="text-primary font-medium">Drop the files here...</p>
               ) : (
                 <>
-                  <p className="font-medium">Drag and drop a file here</p>
-                  <p className="text-sm text-muted-foreground mt-1">or click to browse</p>
+                  <p className="font-medium">Drag and drop files here</p>
+                  <p className="text-sm text-muted-foreground mt-1">or click to browse — select multiple pages at once</p>
                   <div className="flex items-center gap-3 mt-2">
                     <span className="text-xs text-muted-foreground">CSV, XLS, XLSX</span>
                     <span className="text-xs text-muted-foreground">·</span>
@@ -604,156 +843,214 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                 <span>{parseError}</span>
               </div>
             )}
-
-            {isProcessing && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span>Processing file...</span>
-                  <span>{uploadProgress}%</span>
-                </div>
-                <Progress value={uploadProgress} />
-              </div>
-            )}
           </div>
         )}
 
-        {/* Step 1b: OCR Parsing */}
-        {step === 'ai_parsing' && (
-          <div className="space-y-4 flex flex-col items-center justify-center min-h-[200px]">
-            {imagePreviewUrl && (
-              <img
-                src={imagePreviewUrl}
-                alt="Invoice preview"
-                className="max-h-32 max-w-full object-contain rounded border"
-              />
-            )}
-            <div className="w-full space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{ocrStatus || 'Reading invoice…'}</span>
-                <span className="tabular-nums">{uploadProgress}%</span>
-              </div>
-              <Progress value={uploadProgress} />
-            </div>
-            <p className="text-xs text-muted-foreground text-center">
-              First run may take a moment while the OCR engine loads.
-            </p>
-          </div>
-        )}
-
-        {/* Step 2: Column Mapping */}
+        {/* Step 2: Pages & column mapping */}
         {step === 'mapping' && (
           <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
-                <span className="font-medium text-sm">{file?.name}</span>
-              </div>
-              <Badge variant="secondary">{rawData.length} rows</Badge>
-              <Badge variant="secondary">{headers.length} columns</Badge>
+            {pagesStrip}
+
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span>{pages.length} page{pages.length === 1 ? '' : 's'}</span>
+              <span>·</span>
+              <span>{detectedItemCount} line item{detectedItemCount === 1 ? '' : 's'} detected</span>
+              {unmappedPages.length > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="text-destructive">
+                    {unmappedPages.length} page{unmappedPages.length === 1 ? '' : 's'} still need mapping
+                  </span>
+                </>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              {/* Mapping */}
-              <div>
-                <p className="text-xs text-muted-foreground mb-2">
-                  Map file columns to invoice fields
-                </p>
-                <ScrollArea className="h-[calc(70vh-200px)] border rounded-lg p-3">
-                  <div className="space-y-3">
-                    {FIELD_DEFINITIONS.map((field) => {
-                      const isMapped = columnMapping[field.key as keyof ColumnMapping] !== undefined;
-                      return (
-                        <div key={field.key} className="space-y-1">
-                          <Label className="text-xs">
-                            {field.label}
-                            {field.required && <span className="text-destructive ml-1">*</span>}
-                          </Label>
-                          <Select
-                            value={columnMapping[field.key as keyof ColumnMapping] ?? '__none__'}
-                            onValueChange={(value) => handleMappingChange(field.key as keyof ColumnMapping, value)}
-                          >
-                            <SelectTrigger className={cn(
-                              'h-8',
-                              field.required && !isMapped && 'border-destructive'
-                            )}>
-                              <SelectValue placeholder="Select column...">
-                                {isMapped
-                                  ? headers[parseInt(columnMapping[field.key as keyof ColumnMapping]!, 10)]
-                                  : 'Select column...'}
-                              </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent className="z-[9999]">
-                              <SelectItem value="__none__">-- Not mapped --</SelectItem>
-                              {headers.map((header, index) => (
-                                <SelectItem key={`col-${index}`} value={String(index)}>
-                                  {String.fromCharCode(65 + index)}: {header}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
+            {parseError && (
+              <div className="flex items-center gap-2 text-sm text-destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <span>{parseError}</span>
               </div>
+            )}
 
-              {/* Preview */}
-              <div>
-                <p className="text-xs text-muted-foreground mb-2">File Preview</p>
-                <div className="h-[calc(70vh-200px)] border rounded-lg overflow-auto">
-                  <Table>
-                        <TableHeader>
-                          <TableRow className="bg-muted/50">
-                            <TableHead className="text-xs w-10">#</TableHead>
-                            {headers.map((header, i) => (
-                              <TableHead key={i} className="text-xs whitespace-nowrap min-w-[80px]">
-                                <div className="flex flex-col">
-                                  <span className="text-[10px] text-muted-foreground">
-                                    {String.fromCharCode(65 + i)}
-                                  </span>
-                                  <span className="truncate">{header}</span>
-                                </div>
-                              </TableHead>
-                            ))}
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {rawData.slice(0, 8).map((row, i) => (
-                            <TableRow key={i}>
-                              <TableCell className="text-xs text-muted-foreground font-mono">{i + 1}</TableCell>
-                              {row.map((cell, j) => (
-                                <TableCell key={j} className="text-xs py-1.5 truncate max-w-[120px]">
-                                  {cell || <span className="text-muted-foreground">-</span>}
-                                </TableCell>
-                              ))}
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+            {activePage?.status === 'parsing' && (
+              <div className="space-y-2 rounded-lg border p-4">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">{activePage.statusText || 'Processing…'}</span>
+                  <span className="tabular-nums">{activePage.progress}%</span>
                 </div>
-                {rawData.length > 8 && (
-                  <div className="text-xs text-muted-foreground text-center py-1">
-                    Showing 8 of {rawData.length} rows
-                  </div>
+                <Progress value={activePage.progress} />
+                {activePage.kind === 'image' && (
+                  <p className="text-xs text-muted-foreground">
+                    First run may take a moment while the OCR engine loads.
+                  </p>
                 )}
               </div>
-            </div>
+            )}
+
+            {activePage?.status === 'error' && (
+              <div className="rounded-lg border border-destructive/50 bg-destructive/5 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm text-destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <span>{activePage.error}</span>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => removePage(activePage.id)}>
+                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                  Remove this page
+                </Button>
+              </div>
+            )}
+
+            {/* Image page — parsed by OCR, nothing to map */}
+            {activePage?.status === 'ready' && activePage.kind === 'image' && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-muted-foreground mb-2">Page image</p>
+                  <div className="border rounded-lg p-3 flex items-center justify-center max-h-[42vh] overflow-auto">
+                    {activePage.previewUrl && (
+                      <img
+                        src={activePage.previewUrl}
+                        alt={`Preview of ${activePage.file.name}`}
+                        className="max-h-[38vh] max-w-full object-contain rounded"
+                      />
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground mb-2">Extracted by OCR</p>
+                  <div className="border rounded-lg p-4 space-y-2">
+                    <p className="text-sm">
+                      <span className="font-medium">{activePage.ocrItems?.length ?? 0}</span> line items read from this image.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {activePage.invoiceNumber && (
+                        <Badge variant="outline" className="text-xs">Inv# {activePage.invoiceNumber}</Badge>
+                      )}
+                      {activePage.refNumber && (
+                        <Badge variant="outline" className="text-xs">Ref: {activePage.refNumber}</Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Images need no column mapping. Review and correct the values on the next step.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Sheet page — column mapping + file preview */}
+            {activePage?.status === 'ready' && activePage.kind === 'sheet' && (
+              <div className="grid grid-cols-2 gap-4">
+                {/* Mapping */}
+                <div>
+                  <div className="flex items-center justify-between mb-2 gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      Map file columns to invoice fields
+                    </p>
+                    {sheetPages.length > 1 && (
+                      <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={copyMappingToAllPages}>
+                        <Copy className="h-3 w-3 mr-1" />
+                        Apply to all pages
+                      </Button>
+                    )}
+                  </div>
+                  <div className="max-h-[42vh] overflow-y-auto border rounded-lg p-3">
+                    <div className="space-y-3">
+                      {FIELD_DEFINITIONS.map((field) => {
+                        const value = activePage.mapping[field.key as keyof ColumnMapping];
+                        const isMapped = value !== undefined;
+                        return (
+                          <div key={field.key} className="space-y-1">
+                            <Label className="text-xs">
+                              {field.label}
+                              {field.required && <span className="text-destructive ml-1">*</span>}
+                            </Label>
+                            <Select
+                              value={value ?? '__none__'}
+                              onValueChange={(v) => handleMappingChange(field.key as keyof ColumnMapping, v)}
+                            >
+                              <SelectTrigger className={cn(
+                                'h-8',
+                                field.required && !isMapped && 'border-destructive'
+                              )}>
+                                <SelectValue placeholder="Select column...">
+                                  {isMapped ? activePage.headers[parseInt(value!, 10)] : 'Select column...'}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent className="z-[9999]">
+                                <SelectItem value="__none__">-- Not mapped --</SelectItem>
+                                {activePage.headers.map((header, index) => (
+                                  <SelectItem key={`col-${index}`} value={String(index)}>
+                                    {String.fromCharCode(65 + index)}: {header}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Preview */}
+                <div>
+                  <p className="text-xs text-muted-foreground mb-2">File Preview</p>
+                  <div className="max-h-[42vh] border rounded-lg overflow-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/50">
+                          <TableHead className="text-xs w-10">#</TableHead>
+                          {activePage.headers.map((header, i) => (
+                            <TableHead key={i} className="text-xs whitespace-nowrap min-w-[80px]">
+                              <div className="flex flex-col">
+                                <span className="text-[10px] text-muted-foreground">
+                                  {String.fromCharCode(65 + i)}
+                                </span>
+                                <span className="truncate">{header}</span>
+                              </div>
+                            </TableHead>
+                          ))}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {activePage.rawData.slice(0, 8).map((row, i) => (
+                          <TableRow key={i}>
+                            <TableCell className="text-xs text-muted-foreground font-mono">{i + 1}</TableCell>
+                            {row.map((cell, j) => (
+                              <TableCell key={j} className="text-xs py-1.5 truncate max-w-[120px]">
+                                {cell || <span className="text-muted-foreground">-</span>}
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  {activePage.rawData.length > 8 && (
+                    <div className="text-xs text-muted-foreground text-center py-1">
+                      Showing 8 of {activePage.rawData.length} rows
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {/* Step 3: Preview */}
         {step === 'preview' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {isOCRMode ? <ImageIcon className="h-5 w-5 text-muted-foreground" /> : <FileText className="h-5 w-5 text-muted-foreground" />}
-                <span className="font-medium text-sm">{file?.name}</span>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3 flex-wrap">
+                {hasOCRPage ? <ImageIcon className="h-5 w-5 text-muted-foreground" /> : <FileText className="h-5 w-5 text-muted-foreground" />}
+                <span className="font-medium text-sm">
+                  {isMultiPage ? `${pages.length} pages` : pages[0]?.file.name}
+                </span>
                 <Badge variant="secondary">{parsedItems.length} items</Badge>
-                {isOCRMode && extractedInvoiceNumber && (
+                {extractedInvoiceNumber && (
                   <Badge variant="outline" className="text-xs">Inv# {extractedInvoiceNumber}</Badge>
                 )}
-                {isOCRMode && extractedRefNumber && (
+                {extractedRefNumber && (
                   <Badge variant="outline" className="text-xs">Ref: {extractedRefNumber}</Badge>
                 )}
               </div>
@@ -770,8 +1067,21 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                     {invalidCount} invalid
                   </Badge>
                 )}
+                <Button variant="outline" size="sm" onClick={openAddPages} disabled={isProcessing}>
+                  {isProcessing
+                    ? <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                    : <Plus className="h-4 w-4 mr-1" />}
+                  Add page
+                </Button>
               </div>
             </div>
+
+            {parseError && (
+              <div className="flex items-center gap-2 text-sm text-destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <span>{parseError}</span>
+              </div>
+            )}
 
             {/* Warehouse/Facility selects */}
             <div className="grid grid-cols-2 gap-4">
@@ -821,7 +1131,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
               />
             </div>
 
-            <ScrollArea className="h-[35vh] border rounded-lg">
+            <div className="max-h-[55vh] overflow-y-auto border rounded-lg">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -835,7 +1145,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                 </TableHeader>
                 <TableBody>
                   {parsedItems.map((item) => (
-                    <React.Fragment key={item.row}>
+                    <React.Fragment key={item.uid}>
                       <TableRow className={!item.isValid ? 'bg-red-50' : ''}>
                         <TableCell>
                           {item.isValid ? (
@@ -845,7 +1155,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                           )}
                         </TableCell>
                         <TableCell>
-                          {editingRow === item.row ? (
+                          {editingUid === item.uid ? (
                             <Input
                               className="h-7 text-sm"
                               value={editValues.description ?? ''}
@@ -854,7 +1164,14 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                             />
                           ) : (
                             <div>
-                              <span className="font-medium text-sm">{item.description || '-'}</span>
+                              <div className="flex items-center gap-1.5">
+                                {isMultiPage && (
+                                  <Badge variant="outline" className="h-4 px-1 text-[10px] font-mono">
+                                    {item.sourceLabel}
+                                  </Badge>
+                                )}
+                                <span className="font-medium text-sm">{item.description || '-'}</span>
+                              </div>
                               {item.matchedItem && (
                                 <p className="text-[10px] text-green-700 mt-0.5 leading-none">
                                   ✓ {item.matchedItem.item_name}
@@ -865,7 +1182,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                                   )}
                                 </p>
                               )}
-                              {!item.matchedItem && isOCRMode && (
+                              {!item.matchedItem && hasOCRPage && (
                                 <p className="text-[10px] text-muted-foreground mt-0.5 leading-none">Not in catalog</p>
                               )}
                               {item.errors.length > 0 && (
@@ -875,7 +1192,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          {editingRow === item.row ? (
+                          {editingUid === item.uid ? (
                             <Input
                               type="number"
                               className="h-7 text-sm text-right w-16"
@@ -885,7 +1202,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                           ) : item.quantity}
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs">
-                          {editingRow === item.row ? (
+                          {editingUid === item.uid ? (
                             <Input
                               type="number"
                               className="h-7 text-sm text-right w-20"
@@ -895,13 +1212,13 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                           ) : item.unit_price.toLocaleString()}
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs">
-                          {editingRow === item.row
+                          {editingUid === item.uid
                             ? ((Number(editValues.quantity) || 0) * (Number(editValues.unit_price) || 0)).toLocaleString()
                             : item.total_price.toLocaleString()}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-0.5">
-                            {editingRow === item.row ? (
+                            {editingUid === item.uid ? (
                               <>
                                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={saveEdit}>
                                   <Check className="h-3.5 w-3.5 text-green-600" />
@@ -915,7 +1232,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => startEdit(item)}>
                                   <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
                                 </Button>
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeItem(item.row)}>
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeItem(item.uid)}>
                                   <Trash2 className="h-3.5 w-3.5 text-destructive" />
                                 </Button>
                               </>
@@ -923,7 +1240,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                           </div>
                         </TableCell>
                       </TableRow>
-                      {editingRow === item.row && (
+                      {editingUid === item.uid && (
                         <TableRow className="bg-muted/30">
                           <TableCell />
                           <TableCell colSpan={5}>
@@ -963,7 +1280,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                   ))}
                 </TableBody>
               </Table>
-            </ScrollArea>
+            </div>
 
             {invalidCount > 0 && (
               <p className="text-xs text-yellow-600 flex items-center gap-1">
@@ -981,13 +1298,13 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
           {step === 'mapping' && (
             <Button variant="outline" size="sm" onClick={handleReset}>
               <ChevronLeft className="h-4 w-4 mr-1" />
-              Back
+              Start Over
             </Button>
           )}
           {step === 'preview' && (
-            <Button variant="outline" size="sm" onClick={isOCRMode ? handleReset : () => setStep('mapping')}>
+            <Button variant="outline" size="sm" onClick={() => setStep('mapping')}>
               <ChevronLeft className="h-4 w-4 mr-1" />
-              {isOCRMode ? 'Back' : 'Back to Mapping'}
+              Back to Pages
             </Button>
           )}
         </div>
@@ -998,8 +1315,8 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
           </Button>
 
           {step === 'mapping' && (
-            <Button onClick={applyMapping} disabled={!requiredFieldsMapped}>
-              Continue
+            <Button onClick={applyMapping} disabled={!canContinue}>
+              {isProcessing ? 'Processing…' : 'Continue'}
               <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           )}

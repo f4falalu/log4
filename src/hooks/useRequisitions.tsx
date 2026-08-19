@@ -57,11 +57,21 @@ export function useRequisitions(status?: RequisitionStatus) {
 }
 
 export function useRequisition(id: string) {
+  const { workspaceId } = useWorkspace();
+
   return useQuery({
-    queryKey: ['requisition', id],
+    // Keyed under the ['requisitions'] prefix on purpose: the previous singular
+    // key ['requisition', id] was not matched by invalidateQueries(['requisitions']),
+    // so the detail panel went stale after every mutation.
+    queryKey: ['requisitions', 'detail', workspaceId, id],
     queryFn: async () => {
       const [reqData, itemsData] = await Promise.all([
-        supabase.from('requisitions').select('*').eq('id', id).single(),
+        supabase
+          .from('requisitions')
+          .select('*')
+          .eq('id', id)
+          .eq('workspace_id', workspaceId!)
+          .single(),
         supabase.from('requisition_items').select('*').eq('requisition_id', id)
       ]);
 
@@ -82,7 +92,7 @@ export function useRequisition(id: string) {
         items: itemsData.data || []
       } as Requisition;
     },
-    enabled: !!id
+    enabled: !!id && !!workspaceId
   });
 }
 
@@ -110,6 +120,15 @@ export function useCreateRequisition() {
           priority: data.priority,
           requested_delivery_date: data.requested_delivery_date,
           notes: data.notes,
+          // programs.code — read by the invoice builder, the invoice program
+          // filter and useBatchPrograms. Previously never populated.
+          program: data.program ?? null,
+          purpose: data.purpose ?? null,
+          sriv_number: data.sriv_number ?? null,
+          received_from: data.received_from ?? null,
+          issued_to: data.issued_to ?? null,
+          pharmacy_incharge: data.pharmacy_incharge ?? null,
+          facility_incharge: data.facility_incharge ?? null,
           status: 'pending',
           workspace_id: workspaceId
         })
@@ -118,11 +137,27 @@ export function useCreateRequisition() {
 
       if (reqError) throw reqError;
 
-      // Create requisition items
+      // Create requisition items.
+      // Explicit whitelist rather than {...item}: a spread sends any stray
+      // client-side field to PostgREST, which rejects the entire insert with
+      // PGRST204 for an unknown column.
       if (data.items.length > 0) {
         const items = data.items.map(item => ({
-          ...item,
-          requisition_id: requisition.id
+          requisition_id: requisition.id,
+          item_name: item.item_name,
+          quantity: item.quantity,
+          unit: item.unit || 'unit',
+          weight_kg: item.weight_kg ?? null,
+          volume_m3: item.volume_m3 ?? null,
+          temperature_required: item.temperature_required ?? false,
+          handling_instructions: item.handling_instructions ?? null,
+          unit_price: item.unit_price ?? null,
+          total_price:
+            item.total_price ??
+            (item.unit_price != null ? item.unit_price * item.quantity : null),
+          item_id: item.item_id ?? null,
+          match_confidence: item.match_confidence ?? null,
+          match_source: item.match_source ?? null,
         }));
 
         const { error: itemsError } = await supabase

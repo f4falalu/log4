@@ -7,6 +7,7 @@ import type maplibregl from 'maplibre-gl';
 import { BaseLayer } from './BaseLayer';
 import type { MapFeatureCollection, DriverMarkerProperties, DriverStatus } from '@/types/live-map';
 import { statusColors, tw } from '@/lib/colors';
+import { regularFont } from '@/lib/mapFonts';
 
 const LAYER_ID = 'driver-markers';
 const SOURCE_ID = 'driver-markers-source';
@@ -74,10 +75,10 @@ export class DriverMarkerLayer extends BaseLayer<MapFeatureCollection<DriverMark
       id: `${LAYER_ID}-labels`,
       type: 'symbol',
       source: SOURCE_ID,
-      minzoom: 12,
+      minzoom: 10,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Open Sans Regular'],
+        'text-font': regularFont(this.map),
         'text-size': 11,
         'text-offset': [0, 1.5],
         'text-anchor': 'top',

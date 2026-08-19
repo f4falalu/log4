@@ -1,0 +1,43 @@
+export * from './types';
+export {
+  FIELD_DEFINITIONS,
+  REQUIRED_FIELD_KEYS,
+  HEADER_SYNONYMS,
+  ALL_HEADER_SYNONYMS,
+  autoDetectMapping,
+  isMappingComplete,
+  parseQuantity,
+  validateRow,
+  buildRowsFromSection,
+  applyRowEdit,
+} from './mapping';
+export {
+  allocationsFromCrosstab,
+  allocationsFromRows,
+  buildRequisitionPlan,
+  buildBulkRequisitionPayload,
+  crosstabPreviewCounts,
+  overrideFacility,
+  undecidedFacilities,
+  undecidedProducts,
+  type BuiltBulkPayload,
+  type BulkRequisitionEntry,
+  type DroppedAllocation,
+  type FacilityLike,
+  type PlanAllocation,
+  type PlanFacility,
+  type PlanHeader,
+  type PlanProduct,
+  type RequisitionPlan,
+} from './plan';
+export {
+  buildCatalogIndex,
+  scoreCandidate,
+  matchRow,
+  matchRows,
+  dedupeMatchedRows,
+  undecidedRows,
+  overrideRowMatch,
+  type CatalogIndex,
+  type ScoreResult,
+} from './match';

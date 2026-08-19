@@ -203,9 +203,12 @@ export type LegacyOnboardingWizardStep =
   | 'boundaries'
   | 'complete';
 
+import type { OperatingTemplateId } from '@/domain/templates/registry';
+
 /** New V2 onboarding wizard steps */
 export type OnboardingWizardStep =
   | 'organization'
+  | 'template'
   | 'team'
   | 'data_import'
   | 'fleet'
@@ -220,6 +223,7 @@ export interface OnboardingStepConfig {
 
 export const ONBOARDING_STEPS: OnboardingStepConfig[] = [
   { key: 'organization', label: 'Organization', description: 'Set up your organization workspace', optional: false },
+  { key: 'template', label: 'Operating Model', description: 'Choose your supply chain template', optional: false },
   { key: 'team', label: 'Team Setup', description: 'Invite your team members', optional: true },
   { key: 'data_import', label: 'Data Import', description: 'Add warehouses and facilities', optional: true },
   { key: 'fleet', label: 'Fleet Setup', description: 'Add your vehicles', optional: true },
@@ -249,6 +253,9 @@ export interface OnboardingWizardState {
   selectedStateIds: string[];
   selectedLgaIds: string[];
   operatingModel: OperatingModel | null;
+  // Operating template (supply chain archetype; orthogonal to operatingModel,
+  // which is fleet ownership)
+  operatingTemplate: OperatingTemplateId | null;
   // Team setup
   invitations: TeamInvitation[];
   // Progress

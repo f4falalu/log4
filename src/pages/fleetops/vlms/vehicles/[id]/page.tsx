@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { VehicleScheduleTab } from '@/components/vlms/vehicles/VehicleScheduleTab';
 import {
   Table,
   TableBody,
@@ -30,6 +31,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   Plus,
+  CalendarDays,
 } from 'lucide-react';
 import { VehicleCapacityTab } from '@/components/vlms/vehicles/VehicleCapacityTab';
 import { VehicleDocumentsTab } from '@/components/vlms/vehicles/VehicleDocumentsTab';
@@ -262,6 +264,10 @@ export default function VehicleDetailPage() {
                 {inspections.length}
               </Badge>
             )}
+          </TabsTrigger>
+          <TabsTrigger value="schedule">
+            <CalendarDays className="h-4 w-4 mr-2" />
+            Schedule
           </TabsTrigger>
           <TabsTrigger value="capacity">
             <Package className="h-4 w-4 mr-2" />
@@ -716,6 +722,11 @@ export default function VehicleDetailPage() {
               />
             )}
           </Card>
+        </TabsContent>
+
+        {/* Schedule Tab — upcoming batches and the programs each carries */}
+        <TabsContent value="schedule">
+          <VehicleScheduleTab vehicleId={vehicle.id} />
         </TabsContent>
 
         {/* Capacity Tab */}

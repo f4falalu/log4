@@ -5,14 +5,14 @@ import { z } from 'zod';
 // =====================================================
 // These fields are now populated from lookup tables
 // (facility_types, implementing_partners, funding_sources,
-// programme_categories, levels_of_care, zones).
+// programs, levels_of_care, zones).
 // Validation accepts any string; actual values are
 // constrained by the dropdown options fetched from the DB.
 
 export const facilityTypeSchema = z.string();
 export const ipNameSchema = z.string();
 export const fundingSourceSchema = z.string();
-export const programmeSchema = z.string();
+export const programSchema = z.string();
 export const levelOfCareSchema = z.string();
 export const serviceZoneSchema = z.string();
 
@@ -50,10 +50,10 @@ export const facilityFormSchema = z.object({
   state: z.string().min(1, 'State is required').default('kano'),
   ip_name: ipNameSchema.optional(), // legacy — kept for compat
   funding_source: fundingSourceSchema.optional(), // legacy
-  programme: programmeSchema.optional(), // legacy
+  program: programSchema.optional(), // legacy
   ip_names: z.array(z.string()).optional().default([]),
   funding_sources: z.array(z.string()).optional().default([]),
-  programmes: z.array(z.string()).optional().default([]),
+  programs: z.array(z.string()).optional().default([]),
   pcr_service: z.boolean().default(false),
   cd4_service: z.boolean().default(false),
   type_of_service: z.string().optional(),
@@ -134,7 +134,7 @@ export const csvFacilitySchema = z.object({
   state: z.string().optional(),
   ip_name: z.string().optional(),
   funding_source: z.string().optional(),
-  programme: z.string().optional(),
+  program: z.string().optional(),
   pcr_service: z.string().optional(), // "Yes"/"No" in CSV
   cd4_service: z.string().optional(), // "Yes"/"No" in CSV
   type_of_service: z.string().optional(),
@@ -160,7 +160,7 @@ export const facilityFilterSchema = z.object({
   state: z.string().optional(),
   ip_name: z.string().optional(), // filters on ip_names array (contains)
   funding_source: z.string().optional(), // filters on funding_sources array
-  programme: z.string().optional(), // filters on programmes array
+  program: z.string().optional(), // filters on programs array
   zone_id: z.string().optional(),
   service_zone: z.string().optional(),
   level_of_care: z.string().optional(),
@@ -226,7 +226,7 @@ export function transformCsvToFacility(csv: CSVFacilityData): Partial<FacilityFo
     state: csv.state || 'kano',
     ip_name: csv.ip_name,
     funding_source: csv.funding_source,
-    programme: csv.programme,
+    program: csv.program,
     pcr_service: parseCsvBoolean(csv.pcr_service),
     cd4_service: parseCsvBoolean(csv.cd4_service),
     type_of_service: csv.type_of_service,

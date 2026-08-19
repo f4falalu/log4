@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { DEFAULT_OPERATING_TEMPLATE } from '@/domain/templates/registry';
 import { toast } from 'sonner';
 import type {
   OnboardingWizardStep,
@@ -14,7 +15,7 @@ import type {
   ONBOARDING_STEPS,
 } from '@/types/onboarding';
 
-const STEP_ORDER: OnboardingWizardStep[] = ['organization', 'team', 'data_import', 'fleet', 'launch'];
+const STEP_ORDER: OnboardingWizardStep[] = ['organization', 'template', 'team', 'data_import', 'fleet', 'launch'];
 
 function createInitialState(): OnboardingWizardState {
   return {
@@ -32,6 +33,7 @@ function createInitialState(): OnboardingWizardState {
     selectedStateIds: [],
     selectedLgaIds: [],
     operatingModel: null,
+    operatingTemplate: DEFAULT_OPERATING_TEMPLATE,
     invitations: [],
     isSubmitting: false,
     error: null,
@@ -226,7 +228,7 @@ export function useOnboardingWizard() {
       }
 
       // Save step progress
-      await saveStepProgress('team');
+      await saveStepProgress('template');
 
       toast.success('Organization Created', {
         description: `${state.orgName} has been created. You are now the admin.`,

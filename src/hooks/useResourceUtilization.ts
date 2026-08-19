@@ -73,12 +73,12 @@ export function useRouteEfficiency(
 export function useFacilityCoverage(
   startDate?: string | null,
   endDate?: string | null,
-  programme?: string | null
+  program?: string | null
 ): UseQueryResult<FacilityCoverage[], Error> {
   const { workspaceId } = useWorkspace();
   return useQuery({
-    queryKey: ['facility-coverage', workspaceId, startDate, endDate, programme],
-    queryFn: () => getFacilityCoverage(workspaceId!, startDate, endDate, programme),
+    queryKey: ['facility-coverage', workspaceId, startDate, endDate, program],
+    queryFn: () => getFacilityCoverage(workspaceId!, startDate, endDate, program),
     enabled: !!workspaceId,
     staleTime: 10 * 60 * 1000,
   });

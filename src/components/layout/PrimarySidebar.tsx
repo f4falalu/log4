@@ -57,7 +57,7 @@ const workspaces: WorkspaceConfig[] = [
     label: 'Dashboard',
     icon: LayoutDashboard,
     path: '/dashboard',
-    available: false,
+    available: true,
   },
   {
     id: 'mod4',
