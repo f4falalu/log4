@@ -60,8 +60,6 @@ export const ROUTES: RouteDef[] = [
 
   // Intelligence
   { path: '/intelligence', name: 'Map Intelligence', map: true },
-  { path: '/intelligence/digital-twin', name: 'Digital Twin', map: true, gated: true },
-  { path: '/intelligence/simulation', name: 'Simulation', map: true, gated: true },
 
   // Admin
   { path: '/admin/analytics', name: 'Admin Analytics', gated: true },

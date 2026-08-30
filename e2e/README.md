@@ -33,7 +33,7 @@ project is not registered at all and only the anonymous suite runs.
 The account's permissions shape the results: routes it cannot reach are treated
 as a passing guard rather than a failure (`gated: true` in `helpers/routes.ts`),
 so a low-privilege account will under-report. Use an account with
-`workspace.manage`, `admin.users`, `digital_twin.read` and `simulation.read` for
+`workspace.manage` and `admin.users` for
 full coverage.
 
 ## Database writes
