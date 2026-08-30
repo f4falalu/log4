@@ -43,10 +43,9 @@ export function Step4Review({ onComplete }: Step4ReviewProps) {
         const tierData = draft.tiers.map((tier, index) => ({
           vehicle_id: vehicle.id,
           tier_name: tier.name,
-          tier_position: index + 1,
+          tier_order: index + 1,
           max_weight_kg: tier.capacity_kg,
           max_volume_m3: (tier.capacity_kg / 100), // Rough estimate
-          weight_ratio: tier.ratio,
         }));
 
         await createTiers(tierData);

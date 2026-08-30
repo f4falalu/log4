@@ -786,7 +786,7 @@ export function IntelligenceMapView({
           />
           {searching && <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-muted-foreground" />}
           {!searching && searchQuery && (
-            <Button variant="ghost" size="icon" onClick={clearSearch} className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground">
+            <Button aria-label="Close" variant="ghost" size="icon" onClick={clearSearch} className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground">
               <X className="h-4 w-4" />
             </Button>
           )}
@@ -838,6 +838,9 @@ export function IntelligenceMapView({
               <Button
                 variant="outline"
                 size="icon"
+                aria-label={
+                  mapBaseStyle === 'street' ? 'Switch to satellite view' : 'Switch to street view'
+                }
                 onClick={() => setMapBaseStyle((p) => (p === 'street' ? 'satellite' : 'street'))}
                 className="h-[29px] w-[29px] bg-background shadow-sm border-border/50"
               >

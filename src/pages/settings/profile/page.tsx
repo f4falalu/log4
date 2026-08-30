@@ -211,6 +211,7 @@ function CommunicationCard() {
             <p className="text-xs text-muted-foreground">Receive updates and alerts via email.</p>
           </div>
           <Switch
+            aria-label="Email notifications"
             checked={prefs.email_notifications}
             onCheckedChange={(v) => handleToggle('email_notifications', v)}
             disabled={updatePrefs.isPending}
@@ -223,6 +224,7 @@ function CommunicationCard() {
             <p className="text-xs text-muted-foreground">Show notifications inside the application.</p>
           </div>
           <Switch
+            aria-label="In-app notifications"
             checked={prefs.in_app_notifications}
             onCheckedChange={(v) => handleToggle('in_app_notifications', v)}
             disabled={updatePrefs.isPending}

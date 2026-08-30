@@ -240,6 +240,7 @@ export default function SettingsMapPage() {
         <div className="flex items-center gap-3">
           <Input
             type="number"
+            aria-label="Default zoom level"
             min={3}
             max={18}
             step={1}

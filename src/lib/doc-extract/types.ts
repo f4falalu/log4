@@ -45,6 +45,11 @@ export interface PositionedRun {
   /** Rendered height. Drives every tolerance in layout.ts, so tolerances scale
    *  with font size instead of being magic constants. */
   h: number;
+  /**
+   * Recogniser confidence, 0..100. Present for OCR words; absent for PDF glyph
+   * runs, which are exact and have no notion of confidence.
+   */
+  confidence?: number;
 }
 
 /** How a grid was produced. Surfaced in the UI so the user knows what to trust. */
@@ -56,6 +61,8 @@ export type ExtractStrategy =
   | 'docx-delimited'
   | 'ocr-gutters'
   | 'ocr-whitespace'
+  /** No columns at all: re-read line by line. See doc-extract/lines.ts. */
+  | 'list-lines'
   | 'ai';
 
 export interface ExtractedGrid {
@@ -164,7 +171,17 @@ export const EXTRACT_LIMITS = {
   maxRowsTotal: 20_000,
 } as const;
 
-export const SUPPORTED_EXTENSIONS = ['csv', 'xlsx', 'pdf', 'docx', 'png', 'jpg', 'jpeg', 'webp'] as const;
+export const SUPPORTED_EXTENSIONS = [
+  'csv', 'xlsx', 'xls', 'pdf', 'docx', 'png', 'jpg', 'jpeg', 'webp', 'bmp',
+] as const;
 
-/** `accept` attribute for file inputs. */
-export const SUPPORTED_ACCEPT = '.csv,.xlsx,.pdf,.docx,.png,.jpg,.jpeg,.webp';
+/**
+ * `accept` attribute for file inputs.
+ *
+ * Deliberately wider than SUPPORTED_EXTENSIONS: `.doc`, `.tif` and `.xls` are
+ * listed even though some of them get rejected, so the picker still offers the
+ * file and classify.ts can explain what to do next — better than the OS dialog
+ * silently hiding the file the user came to upload.
+ */
+export const SUPPORTED_ACCEPT =
+  '.csv,.xlsx,.xls,.pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff';

@@ -24,6 +24,15 @@ export {
   type CrosstabCell,
   type DetectCrosstabOptions,
 } from './crosstab';
+export {
+  parseListLine,
+  expandListGrid,
+  isDegenerateGrid,
+  LIST_GRID_HEADERS,
+  type ParsedListLine,
+} from './lines';
 export { renderPdfPageToFile, countPdfPages } from './pdf';
 export { releaseDocxCache } from './docx';
-export { extractImageGrid } from './image';
+export { extractImageGrid, extractImageGridWithText } from './image';
+export { extractCsvGrid, extractXlsxSheetGrid, listXlsxSheets, previewCsv } from './sheet';
+export { sniffSheetContainer, OLE2_REJECTION } from './legacy-sheet';

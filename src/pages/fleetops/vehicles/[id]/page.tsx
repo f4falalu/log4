@@ -68,10 +68,15 @@ export default function VehicleDetailPage() {
     );
   }
 
+  // vehicle_tiers stores absolute weights, not a ratio column — derive the share
+  // of total capacity for display.
+  const tierRatio = (weightKg: number | null) =>
+    vehicle.capacity && weightKg ? Math.round((weightKg / vehicle.capacity) * 100) : 0;
+
   const tierData = tiers.map(t => ({
     name: t.tier_name,
-    ratio: t.weight_ratio,
-    capacity_kg: t.max_weight_kg,
+    ratio: tierRatio(t.max_weight_kg),
+    capacity_kg: t.max_weight_kg ?? 0,
   }));
 
   return (
@@ -218,13 +223,13 @@ export default function VehicleDetailPage() {
                           <div>
                             <p className="font-medium">{tier.tier_name}</p>
                             <p className="text-sm text-muted-foreground">
-                              Position {tier.tier_position}
+                              Position {tier.tier_order}
                             </p>
                           </div>
                           <div className="text-right">
                             <p className="font-medium">{tier.max_weight_kg} kg</p>
                             <p className="text-sm text-muted-foreground">
-                              {tier.weight_ratio}% of total
+                              {tierRatio(tier.max_weight_kg)}% of total
                             </p>
                           </div>
                         </div>

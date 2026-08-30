@@ -20,6 +20,7 @@ import {
   type MatchedRow,
   type RequisitionImportRow,
 } from './types';
+import { expandName, type ExpandedName } from './vocabulary';
 
 /** Words that carry no identifying information for an item name. */
 const NOISE_TOKENS = new Set([
@@ -72,6 +73,8 @@ export interface CatalogIndex {
   byNormalisedCode: Map<string, Item>;
   tokensById: Map<string, Set<string>>;
   strengthsById: Map<string, Set<string>>;
+  /** Cached vocabulary expansion per item — scoreCandidate runs per candidate. */
+  expansionsById: Map<string, ExpandedName>;
 }
 
 /**
@@ -86,6 +89,7 @@ export function buildCatalogIndex(items: Item[]): CatalogIndex {
   const byNormalisedCode = new Map<string, Item>();
   const tokensById = new Map<string, Set<string>>();
   const strengthsById = new Map<string, Set<string>>();
+  const expansionsById = new Map<string, ExpandedName>();
 
   for (const item of items) {
     const name = item.item_name ?? '';
@@ -102,9 +106,17 @@ export function buildCatalogIndex(items: Item[]): CatalogIndex {
 
     tokensById.set(item.id, tokenize(name));
     strengthsById.set(item.id, strengths(name));
+    expansionsById.set(item.id, expandName(name));
   }
 
-  return { items, byNormalisedName, byNormalisedCode, tokensById, strengthsById };
+  return {
+    items,
+    byNormalisedName,
+    byNormalisedCode,
+    tokensById,
+    strengthsById,
+    expansionsById,
+  };
 }
 
 export interface ScoreResult {
@@ -135,6 +147,50 @@ export function scoreCandidate(raw: string, item: Item, index: CatalogIndex): Sc
 
   let score = 0.6 * tokenScore + 0.4 * levScore;
   const reason: MatchReason = tokenScore >= levScore ? 'token' : 'fuzzy';
+  let vocabularyNote: string | undefined;
+
+  // ---- Vocabulary signal ----------------------------------------------
+  // "Tabs pcm" and "Paracetamol tablets" are the same product but share almost
+  // no characters, so token overlap and edit distance both score them near
+  // zero. Expanding BOTH sides to a canonical form recovers the match.
+  //
+  // Always taken as a maximum, never a replacement: expansion is
+  // identity-preserving, so it can reveal a match that spelling hid but cannot
+  // invent one that isn't there. The strength guard below still runs on the
+  // verbatim text either way.
+  const rawExpanded = expandName(raw);
+  const itemExpanded = index.expansionsById.get(item.id) ?? expandName(item.item_name ?? '');
+
+  if (rawExpanded.canonical && itemExpanded.canonical) {
+    if (rawExpanded.canonical === itemExpanded.canonical) {
+      // Did a brand/abbreviation mapping actually bridge a gap, or did it cancel
+      // out? If both sides already said the same thing before expansion (both
+      // "Piriton"), the mapping did no work and this is pure notation. Only an
+      // asymmetric expansion — document says "Piriton", catalog says
+      // "Chlorpheniramine" — asserts a clinical equivalence.
+      const synonymDidTheWork =
+        (rawExpanded.usedNameSynonym || itemExpanded.usedNameSynonym) &&
+        rawExpanded.baseVerbatim !== itemExpanded.baseVerbatim;
+
+      if (synonymDidTheWork) {
+        score = Math.max(score, MATCH_THRESHOLDS.review + 0.05);
+        vocabularyNote =
+          `Matched by expanding an abbreviation or brand name ` +
+          `("${raw.trim()}" reads as "${rawExpanded.canonical}") — confirm this is the same product`;
+      } else {
+        // Pure notation: "Tabs Piriton" vs "Piriton Tablets".
+        score = Math.max(score, 0.95);
+      }
+    } else {
+      const canonTokens = jaccard(tokenize(rawExpanded.canonical), tokenize(itemExpanded.canonical));
+      const canonLev = similarityScore(
+        rawExpanded.canonical,
+        itemExpanded.canonical,
+        MATCH_THRESHOLDS.candidateFloor,
+      );
+      score = Math.max(score, 0.6 * canonTokens + 0.4 * canonLev);
+    }
+  }
 
   // ---- Strength guard -------------------------------------------------
   // If both sides declare a strength and they disagree, this is a different
@@ -156,7 +212,7 @@ export function scoreCandidate(raw: string, item: Item, index: CatalogIndex): Sc
     }
   }
 
-  return { score: Math.min(1, score), reason };
+  return { score: Math.min(1, score), reason, guardNote: vocabularyNote };
 }
 
 function tierFor(score: number): MatchTier {

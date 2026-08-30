@@ -37,8 +37,8 @@ export function Step2CapacityConfig() {
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label>Total Capacity (kg)</Label>
-          <Input 
+          <Label htmlFor="total-capacity">Total Capacity (kg)</Label>
+          <Input id="total-capacity" 
             type="number"
             value={draft.capacity || 0}
             onChange={(e) => handleCapacityChange(parseFloat(e.target.value) || 0)}
@@ -46,8 +46,8 @@ export function Step2CapacityConfig() {
           />
         </div>
         <div>
-          <Label>Max Weight (kg)</Label>
-          <Input 
+          <Label htmlFor="max-weight">Max Weight (kg)</Label>
+          <Input id="max-weight" 
             type="number"
             value={draft.max_weight || 0}
             onChange={(e) => updateDraft({ max_weight: parseFloat(e.target.value) || 0 })}

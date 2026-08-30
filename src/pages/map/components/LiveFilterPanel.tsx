@@ -444,6 +444,8 @@ export function LiveFilterPanel({ onTripSelect }: { onTripSelect?: (batchId: str
                 <Button
                   variant="ghost"
                   size="icon"
+                  aria-label={isLayerVisible ? 'Hide on map' : 'Show on map'}
+                  aria-pressed={isLayerVisible}
                   className={cn('h-7 w-7', isLayerVisible ? 'text-muted-foreground' : 'text-muted-foreground/40')}
                   onClick={() => toggleFilter(cfg.filterKey)}
                 >
@@ -455,7 +457,7 @@ export function LiveFilterPanel({ onTripSelect }: { onTripSelect?: (batchId: str
               </TooltipContent>
             </Tooltip>
             {/* Collapse */}
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setCollapsed(true)}>
+            <Button variant="ghost" size="icon" aria-label="Collapse filter panel" className="h-7 w-7 text-muted-foreground" onClick={() => setCollapsed(true)}>
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -474,7 +476,7 @@ export function LiveFilterPanel({ onTripSelect }: { onTripSelect?: (batchId: str
               className="pl-8 h-8 text-sm bg-muted/40 border-transparent focus:border-border focus:bg-background"
             />
           </div>
-          <Button variant="outline" size="icon" className="h-8 w-8 shrink-0">
+          <Button aria-label="Filters" variant="outline" size="icon" className="h-8 w-8 shrink-0">
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -974,6 +976,9 @@ function PanelTabButton({
     <Tooltip>
       <TooltipTrigger asChild>
         <button
+          // Icon-only: the Tooltip supplies aria-describedby, not a name.
+          aria-label={label}
+          aria-pressed={active}
           onClick={onSelect}
           onContextMenu={(e) => { e.preventDefault(); onToggle(); }}
           className={cn(

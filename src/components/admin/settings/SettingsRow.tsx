@@ -39,7 +39,10 @@ export function SettingsSwitchRow({
 }: SettingsSwitchRowProps) {
   return (
     <SettingsRow label={label} description={description}>
+      {/* The row's label is plain text, not a <label>, so the switch needs its
+          own accessible name — otherwise it announces as an unnamed button. */}
       <Switch
+        aria-label={label}
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}

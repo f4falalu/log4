@@ -12,6 +12,7 @@ import { extractPdfPageGrid, renderPdfPageToFile } from './pdf';
 import { extractDocxTableGrid, extractDocxTextGrid } from './docx';
 import { extractImageGrid } from './image';
 import { deriveHeadersAndRows, dropRepeatedHeaderRows, detectHeaderRow } from './layout';
+import { expandListGrid, isDegenerateGrid } from './lines';
 
 export type SectionPatch = Partial<ImportSection>;
 
@@ -34,16 +35,29 @@ export function finishGrid(
     };
   }
 
+  let working = grid;
+
   const detected =
     headerRowOverride !== undefined
       ? { index: headerRowOverride, confidence: 1 }
       : detectHeaderRow(grid.cells, synonyms);
 
-  const resolved: ExtractedGrid = {
-    ...grid,
-    headerRowIndex: detected.index,
-    headerConfidence: detected.confidence,
-  };
+  // No header row *and* no columns: the source is a written list, not a table.
+  // Re-read it line by line so the quantity stops being glued to the item name.
+  //
+  // Both conditions matter. Requiring index === -1 is what keeps a real two
+  // column sheet (Item | Qty) out of here — its header row is found, so its
+  // cell boundaries are trusted and never re-derived from text. An override is
+  // likewise respected untouched, since its index refers to the original grid.
+  if (headerRowOverride === undefined && detected.index === -1 && isDegenerateGrid(grid.cells)) {
+    const asList = expandListGrid(grid.cells);
+    if (asList) working = asList;
+  }
+
+  const resolved: ExtractedGrid =
+    working === grid
+      ? { ...grid, headerRowIndex: detected.index, headerConfidence: detected.confidence }
+      : working;
 
   const { headers, dataRows } = deriveHeadersAndRows(resolved.cells, resolved.headerRowIndex);
   const cleaned = dropRepeatedHeaderRows(dataRows, headers);

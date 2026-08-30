@@ -1,0 +1,181 @@
+ M package-lock.json
+ M package.json
+ M src/App.tsx
+ M src/components/dashboard/ActivityTimeline.tsx
+ M src/components/delivery/ActiveDeliveriesPanel.tsx
+ M src/components/delivery/BatchDetailsPanel.tsx
+ M src/components/layout/PrimarySidebar.tsx
+ M src/components/layout/SecondarySidebar.tsx
+ M src/components/map/BottomDataPanel.tsx
+ M src/components/map/DashboardMapLibre.tsx
+ M src/components/mod4/DispatcherMap.tsx
+ M src/components/onboarding/OnboardingWizardV2.tsx
+ M src/components/unified-workflow/schedule/FileUploadColumn.tsx
+ M src/components/vlms/vehicle-configurator/AiDimensionButton.tsx
+ M src/components/vlms/vehicle-onboarding/VehicleCategoryStep.tsx
+ M src/components/vlms/vehicle-onboarding/VehicleOnboardWizard.tsx
+ M src/components/vlms/vehicle-onboarding/VehicleTypeConfigStep.tsx
+ M src/components/vlms/vehicles/VehicleCapacityTab.tsx
+ M src/hooks/map/useMapVehicles.ts
+ M src/hooks/onboarding/useOnboardingWizard.ts
+ M src/hooks/settings/useWorkspaceSettings.ts
+ D src/hooks/use-query-wrapper.ts
+ M src/hooks/useBatchPrograms.ts
+ M src/hooks/useFacilities.tsx
+ M src/hooks/useImportDiff.ts
+ M src/hooks/useInvoices.ts
+ M src/hooks/useLiveTracking.ts
+ M src/hooks/usePreBatch.ts
+ D src/hooks/useProgrammeCategories.ts
+ D src/hooks/useRequisitionToPayload.tsx
+ M src/hooks/useRequisitions.tsx
+ M src/hooks/useResourceUtilization.ts
+ M src/hooks/useVehicleOnboardState.ts
+ M src/hooks/useWorkflowTransitions.ts
+ M src/integrations/supabase/analytics.ts
+ M src/integrations/supabase/types.ts
+ M src/lib/csv-export.ts
+ M src/lib/data-cleaners.ts
+ M src/lib/facility-validation.ts
+ M src/lib/file-import.ts
+ M src/lib/import-diff.ts
+ M src/lib/parseInvoiceImage.ts
+ M src/lib/vlms/__tests__/capacityCalculations.test.ts
+ M src/lib/vlms/vehicleTaxonomy.ts
+ M src/map/telemetry/GeoJSONTransformer.ts
+ M src/maps-v3/core/LiveMapKernel.ts
+ M src/maps-v3/core/types.ts
+ M src/maps-v3/layers/DeliveryMarkerLayer.ts
+ M src/maps-v3/layers/DriverMarkerLayer.ts
+ M src/maps-v3/layers/FacilityMarkerLayer.ts
+ M src/maps-v3/layers/VehicleMarkerLayer.ts
+ M src/maps-v3/layers/WarehouseMarkerLayer.ts
+ M src/maps-v3/layers/ZoneMarkerLayer.ts
+ M src/pages/CommandCenter.tsx
+ M src/pages/fleetops/reports/page.tsx
+ M src/pages/fleetops/vlms/vehicles/[id]/page.tsx
+ M src/pages/intelligence/layout.tsx
+ M src/pages/map/components/EntityDetailPanel.tsx
+ M src/pages/map/components/LiveMapView.tsx
+ M src/pages/map/components/TripDetailPanel.tsx
+ M src/pages/mod4/dispatcher/page.tsx
+ M src/pages/settings/layout.tsx
+ M src/pages/storefront/facilities/components/EnhancedCSVImportDialog.tsx
+ M src/pages/storefront/facilities/components/FacilitiesTable.tsx
+ M src/pages/storefront/facilities/components/FacilityDetailDialog.tsx
+ M src/pages/storefront/facilities/components/FacilityFormDialog.tsx
+ M src/pages/storefront/facilities/components/FacilityMapDetailPanel.tsx
+ M src/pages/storefront/facilities/components/FacilityProgramsSection.tsx
+ M src/pages/storefront/facilities/page.tsx
+ M src/pages/storefront/invoice/components/ReadyRequestForm.tsx
+ M src/pages/storefront/invoice/components/UploadFileForm.tsx
+ M src/pages/storefront/invoice/page.tsx
+ M src/pages/storefront/items/page.tsx
+ M src/pages/storefront/programs/components/ProgramFacilitiesSection.tsx
+ D src/pages/storefront/requisitions/CreateRequisitionDialog.tsx
+ D src/pages/storefront/requisitions/RequisitionDetailsDialog.tsx
+ D src/pages/storefront/requisitions/RequisitionTypeDialog.tsx
+ D src/pages/storefront/requisitions/UploadRequisitionDialog.tsx
+ D src/pages/storefront/requisitions/components/FileUploadZone.tsx
+ M src/pages/storefront/requisitions/components/NewRequisitionWizard/ManualEntryForm.tsx
+ M src/pages/storefront/requisitions/components/NewRequisitionWizard/ProgramBasedForm.tsx
+ M src/pages/storefront/requisitions/components/NewRequisitionWizard/UploadForm.tsx
+ M src/pages/storefront/requisitions/components/NewRequisitionWizard/index.tsx
+ D src/pages/storefront/requisitions/components/ParsedItemsPreview.tsx
+ M src/pages/storefront/requisitions/components/RequisitionDetailPanel.tsx
+ M src/pages/storefront/requisitions/components/RequisitionsLayout.tsx
+ M src/pages/storefront/requisitions/components/RequisitionsListView.tsx
+ M src/pages/storefront/requisitions/page.tsx
+ M src/pages/storefront/scheduler/utils/exportSchedulePdf.ts
+ M src/pages/storefront/zones/components/FacilityTableView.tsx
+ M src/rbac/types.ts
+ M src/stores/vlms/vehiclesStore.ts
+ M src/types/index.ts
+ M src/types/items.ts
+ M src/types/live-map.ts
+ M src/types/onboarding.ts
+ M src/types/requisitions.ts
+ M src/types/supabase.ts
+ M src/types/vlms-onboarding.ts
+ M supabase/config.toml
+ D supabase/functions/parse-requisition-pdf/index.ts
+?? docs/DIGITAL_TWIN_SIMULATION.md
+?? docs/DIGITAL_TWIN_SIMULATION_STATUS.md
+?? src/components/dashboard/CommandCenterSearch.tsx
+?? src/components/dashboard/ExceptionsSection.tsx
+?? src/components/dashboard/OperationalRibbon.tsx
+?? src/components/dashboard/TodaysOverview.tsx
+?? src/components/delivery/BatchBulkActions.tsx
+?? src/components/delivery/BatchCard.tsx
+?? src/components/import/CatalogItemAutocomplete.tsx
+?? src/components/import/CatalogMatchTable.tsx
+?? src/components/import/DocumentDropzone.tsx
+?? src/components/import/ImportSourceTree.tsx
+?? src/components/import/SectionMappingPanel.tsx
+?? src/components/intelligence/
+?? src/components/mod4/DispatcherNavPanel.tsx
+?? src/components/onboarding/steps/TemplateStep.tsx
+?? src/components/vlms/vehicle-onboarding/VehicleCopilotStep.tsx
+?? src/components/vlms/vehicle-onboarding/VehicleViewCapture.tsx
+?? src/components/vlms/vehicles/VehicleScheduleTab.tsx
+?? src/components/vlms/vehicles/capacity/ProgramCompositionCard.tsx
+?? src/domain/
+?? src/hooks/ilmd/
+?? src/hooks/settings/useAiSettings.ts
+?? src/hooks/useBulkCreateRequisitions.ts
+?? src/hooks/useCommandCenterDerived.ts
+?? src/hooks/useCommandCenterHotkeys.ts
+?? src/hooks/useDigitalTwin.ts
+?? src/hooks/useDocumentImport.ts
+?? src/hooks/useGenerateInvoiceFromRequisition.ts
+?? src/hooks/useMediaQuery.ts
+?? src/hooks/useMod4DispatcherMirror.ts
+?? src/hooks/useScenarios.ts
+?? src/hooks/useSimulationRun.ts
+?? src/lib/batchActions.tsx
+?? src/lib/batchMapFeatures.ts
+?? src/lib/doc-extract/
+?? src/lib/edgeFunctionError.ts
+?? src/lib/mapFonts.ts
+?? src/lib/mapVehicleIcons.ts
+?? src/lib/ocr/
+?? src/lib/requisition-import/
+?? src/lib/requisition-to-invoice.ts
+?? src/lib/routeGeometry.ts
+?? src/lib/simFormat.ts
+?? src/lib/twinMapFeatures.ts
+?? src/lib/vehicleFanOut.ts
+?? src/lib/vlms/imageDownscale.ts
+?? src/map/layers/twin/
+?? src/pages/dashboard/
+?? src/pages/intelligence/digital-twin/
+?? src/pages/intelligence/simulation/
+?? src/pages/settings/ai/
+?? src/pages/storefront/requisitions/components/NewRequisitionWizard/BulkPlanForm.tsx
+?? src/pages/storefront/requisitions/components/RequisitionsBulkActionBar.tsx
+?? src/pages/storefront/requisitions/components/RequisitionsBulkResultDialog.tsx
+?? src/stores/commandCenterStore.ts
+?? src/stores/simulationStore.ts
+?? supabase/functions/requisition-extract/
+?? supabase/functions/vehicle-copilot-analyze/
+?? supabase/migrations/20260801000001_simulation_scenarios.sql
+?? supabase/migrations/20260801000002_simulation_rbac_permissions.sql
+?? supabase/migrations/20260815000001_restore_analytics_public_wrappers.sql
+?? supabase/migrations/20260815000002_add_vehicle_tracker_columns.sql
+?? supabase/migrations/20260817000001_add_vehicle_home_warehouse.sql
+?? supabase/migrations/20260817000002_backfill_vehicle_home_warehouse.sql
+?? supabase/migrations/20260817000003_link_requisitions_to_invoices.sql
+?? supabase/migrations/20260817000004_fix_requisition_domain_select_rls.sql
+?? supabase/migrations/20260817000005_create_requisition_with_items.sql
+?? supabase/migrations/20260818000001_batch_consignment_spine.sql
+?? supabase/migrations/20260818000002_delivery_cycles.sql
+?? supabase/migrations/20260818000003_ilmd_consolidation.sql
+?? supabase/migrations/20260818000004_batch_multi_program.sql
+?? supabase/migrations/20260818000005_operating_template.sql
+?? supabase/migrations/20260818000006_fix_update_payload_totals_search_path.sql
+?? supabase/migrations/20260818000007_ilmd_pending_demand_view.sql
+?? supabase/migrations/20260818000008_pending_demand_view_security_invoker.sql
+?? supabase/migrations/20260818000009_unify_program_nomenclature.sql
+?? supabase/migrations/20260818000010_analytics_program_column_rename.sql
+?? supabase/migrations/20260818000011_finish_program_rename_in_analytics.sql
+?? vitest.config.ts

@@ -154,7 +154,7 @@ export default function DispatcherTrackingPage() {
               <Badge variant={isOnline ? 'default' : 'secondary'} className="text-xs">
                 {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
               </Badge>
-              <Button
+              <Button aria-label="Refresh"
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"

@@ -51,6 +51,7 @@ import {
   type MatchedRow,
 } from '@/lib/requisition-import';
 import type { Item } from '@/types/items';
+import { ItemFormDialog } from '@/pages/storefront/items/components/ItemFormDialog';
 import { BatchSizeWarning } from '../BatchSizeWarning';
 import { CSVTemplateButton } from '../CSVTemplateButton';
 
@@ -98,6 +99,8 @@ export function ProgramBasedForm({ onClose, onSuccess }: ProgramBasedFormProps) 
   const [requisitionDate] = useState(new Date().toISOString().split('T')[0]);
   const [requiredByDate, setRequiredByDate] = useState('');
   const [allowFreeText, setAllowFreeText] = useState(false);
+  /** Row whose product is not in the catalog yet, and is being added to it. */
+  const [addingToCatalog, setAddingToCatalog] = useState<MatchedRow | null>(null);
   const [showBatchWarning, setShowBatchWarning] = useState(false);
   const [onlyPrefilled, setOnlyPrefilled] = useState(false);
   const [importSummary, setImportSummary] = useState<{ files: string[]; skipped: string[] } | null>(null);
@@ -798,6 +801,7 @@ export function ProgramBasedForm({ onClose, onSuccess }: ProgramBasedFormProps) 
               onAcceptAllAbove={handleAcceptAllAbove}
               onSkipAllUnmatched={handleSkipAllUnmatched}
               onSwitchProgram={handleSwitchProgram}
+              onAddToCatalog={(row) => setAddingToCatalog(row)}
             />
           </div>
 
@@ -1121,6 +1125,30 @@ export function ProgramBasedForm({ onClose, onSuccess }: ProgramBasedFormProps) 
           submit();
         }}
       />
+
+      {/*
+        A document line for a product the catalog does not have yet. Seeded from
+        the row so the operator is not retyping what the document already said,
+        and on success the row is overridden onto the new item — useCreateItem
+        invalidates ['items'], so it is immediately matchable everywhere else too.
+      */}
+      {addingToCatalog && (
+        <ItemFormDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setAddingToCatalog(null);
+          }}
+          prefill={{
+            item_name: addingToCatalog.item_name,
+            unit_pack: addingToCatalog.unit,
+            unit_price: addingToCatalog.unit_price,
+          }}
+          onCreated={(item) => {
+            setDecision(addingToCatalog.uid, { decision: 'overridden', itemId: item.id });
+            setAddingToCatalog(null);
+          }}
+        />
+      )}
     </>
   );
 }

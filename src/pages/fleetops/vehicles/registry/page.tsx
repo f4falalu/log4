@@ -13,6 +13,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -181,6 +182,9 @@ export default function VehicleRegistry() {
         <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{stepTitles[currentStep]}</DialogTitle>
+            <DialogDescription>
+              Step {currentStep} of {totalSteps} — add a vehicle to the fleet.
+            </DialogDescription>
           </DialogHeader>
 
           {/* Progress Indicator */}

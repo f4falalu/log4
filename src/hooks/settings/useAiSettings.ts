@@ -15,7 +15,7 @@ import {
   useUpdateWorkspaceSettings,
 } from '@/hooks/useWorkspaceSettings';
 
-export type AiProvider = 'anthropic' | 'none';
+export type AiProvider = 'anthropic' | 'openai_compatible' | 'none';
 
 export interface AiFeatureFlags {
   /** The Co-Pilot card in the Add Vehicle wizard. */
@@ -28,6 +28,20 @@ export interface AiFeatureFlags {
 
 export interface AiSettings {
   provider: AiProvider;
+  /**
+   * Base URL for `openai_compatible`, e.g. `https://api.together.xyz/v1`.
+   *
+   * Not a secret, so it lives in workspace settings rather than the function
+   * env. It is what makes moving between backends — a hosted open-weight API
+   * today, a self-hosted vLLM box later — a settings edit rather than a deploy.
+   * Ignored when the provider is `anthropic`.
+   */
+  base_url: string;
+  /**
+   * Provider-specific model id. Picked from a list for Anthropic; free text for
+   * the open-weight path, where the catalogue changes monthly and hard-coding a
+   * list would go stale faster than we ship.
+   */
   model_id: string;
   features: AiFeatureFlags;
   /** Upper bound on photos sent per analysis — each one costs input tokens. */
@@ -38,6 +52,7 @@ export interface AiSettings {
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   provider: 'anthropic',
+  base_url: '',
   model_id: 'claude-opus-5',
   features: {
     // The two Anthropic-backed features default OFF: they need the
@@ -75,6 +90,7 @@ function normalize(raw: unknown): AiSettings {
   const ai = (raw ?? {}) as Partial<AiSettings>;
   return {
     provider: ai.provider ?? DEFAULT_AI_SETTINGS.provider,
+    base_url: ai.base_url ?? DEFAULT_AI_SETTINGS.base_url,
     model_id: ai.model_id ?? DEFAULT_AI_SETTINGS.model_id,
     features: {
       vehicle_copilot:
@@ -105,8 +121,15 @@ export function useAiSettings() {
     /** Whether the Co-Pilot flow should be offered at all. */
     isCopilotEnabled: settings.provider !== 'none' && settings.features.vehicle_copilot,
 
+    /**
+     * An `openai_compatible` provider with no base URL cannot reach anything, so
+     * it must not read as enabled — otherwise the UI offers an Extract button
+     * that fails every time it is pressed.
+     */
     isRequisitionExtractEnabled:
-      settings.provider !== 'none' && settings.features.requisition_extract,
+      settings.provider !== 'none' &&
+      settings.features.requisition_extract &&
+      (settings.provider !== 'openai_compatible' || settings.base_url.trim() !== ''),
 
     save(next: AiSettings) {
       return updateMutation.mutateAsync({ metadata: { ...meta, ai: next } });

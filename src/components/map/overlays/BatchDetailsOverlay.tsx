@@ -31,7 +31,7 @@ export function BatchDetailsOverlay({ batch, onClose }: BatchDetailsOverlayProps
             {batch.status.replace('-', ' ').toUpperCase()}
           </Badge>
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose}>
+        <Button aria-label="Close" variant="ghost" size="icon" onClick={onClose}>
           <X className="h-4 w-4" />
         </Button>
       </CardHeader>

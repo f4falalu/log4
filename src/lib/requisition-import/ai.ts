@@ -169,6 +169,61 @@ export async function extractWithAi({
     }
   }
 
+  return requestExtraction({ images, texts, hints, catalog, programCodes, pageCount: sections.length });
+}
+
+/**
+ * One photographed page, extracted with AI.
+ *
+ * The invoice importer models an upload as a `UploadPage`, not as the
+ * doc-extract document/section pair `extractWithAi` expects, and forcing it into
+ * that shape to send a single image would be a large refactor for no benefit.
+ * Both entry points share `requestExtraction` below, so the transport, the
+ * catalog shortlisting and the hallucinated-id guard stay in one place.
+ */
+export async function extractImageWithAi(input: {
+  file: File;
+  label: string;
+  catalog: Item[];
+}): Promise<AiExtractionResult> {
+  const { base64 } = await downscaleImage(input.file);
+  return requestExtraction({
+    images: [{ label: input.label, media_type: 'image/jpeg', data: base64 }],
+    texts: [],
+    // A photograph gives no deterministic text to retrieve against, so the
+    // shortlist falls back to sending the catalog only if it is small enough.
+    hints: [],
+    catalog: input.catalog,
+    programCodes: [],
+    pageCount: 1,
+  });
+}
+
+interface ExtractionRequest {
+  images: { label: string; media_type: string; data: string }[];
+  texts: { label: string; content: string }[];
+  hints: string[];
+  catalog: Item[];
+  programCodes: string[];
+  pageCount: number;
+}
+
+/**
+ * Call the edge function and validate what comes back.
+ *
+ * The id guard here is load-bearing: every `catalog_item_id` the model returns
+ * is checked against the shortlist we actually sent, so a hallucinated id is
+ * discarded and the row falls back to local matching rather than silently
+ * linking to the wrong product.
+ */
+async function requestExtraction({
+  images,
+  texts,
+  hints,
+  catalog,
+  programCodes,
+  pageCount,
+}: ExtractionRequest): Promise<AiExtractionResult> {
   if (images.length === 0 && texts.length === 0) {
     throw new AiExtractionError({
       code: 'no_input',
@@ -221,6 +276,6 @@ export async function extractWithAi({
     header: (data?.header ?? {}) as AiHeaderFields,
     warnings: Array.isArray(data?.warnings) ? data.warnings : [],
     notes: typeof data?.notes === 'string' ? data.notes : '',
-    pagesRead: typeof data?.pages_read === 'number' ? data.pages_read : sections.length,
+    pagesRead: typeof data?.pages_read === 'number' ? data.pages_read : pageCount,
   };
 }

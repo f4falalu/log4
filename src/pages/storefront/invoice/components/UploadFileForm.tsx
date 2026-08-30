@@ -1,9 +1,29 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Upload, FileText, Check, AlertTriangle, ChevronLeft, ArrowRight, Download, FileSpreadsheet, Trash2, ImageIcon, Pencil, X, Plus, Loader2, Copy } from 'lucide-react';
-import Papa from 'papaparse';
-import ExcelJS from 'exceljs';
 import { ocrInvoiceImage, parseInvoiceText, preloadOCRWorker } from '@/lib/parseInvoiceImage';
+import {
+  extractCsvGrid,
+  extractImageGridWithText,
+  extractXlsxSheetGrid,
+  finishGrid,
+} from '@/lib/doc-extract';
+import {
+  assessLegibility,
+  illegibleMessage,
+  shouldWithhold,
+  type LegibilityReport,
+} from '@/lib/ocr/legibility';
+import { matchVariants } from '@/lib/requisition-import/vocabulary';
+import { AiExtractionError, extractImageWithAi } from '@/lib/requisition-import/ai';
+import { useAiSettings } from '@/hooks/settings/useAiSettings';
+import { toast } from 'sonner';
+import { Sparkles } from 'lucide-react';
+import {
+  ALL_INVOICE_SYNONYMS,
+  autoDetectMapping,
+  type ColumnMapping,
+} from '@/lib/invoice-import';
 import { fuzzyMatch, normalizeName } from '@/lib/fuzzy-match';
 import { useItems } from '@/hooks/useItems';
 import type { Item } from '@/types/items';
@@ -71,19 +91,6 @@ interface ParsedInvoiceItem extends BaseInvoiceItem {
   sourceLabel: string;
 }
 
-interface ColumnMapping {
-  description?: string;
-  quantity?: string;
-  unit_price?: string;
-  serial_number?: string;
-  category?: string;
-  weight_kg?: string;
-  volume_m3?: string;
-  batch_number?: string;
-  mfg_date?: string;
-  expiry_date?: string;
-}
-
 /** One uploaded file = one page of the invoice. */
 interface UploadPage {
   id: string;
@@ -100,6 +107,10 @@ interface UploadPage {
   // Image (OCR) pages
   previewUrl?: string;
   ocrItems?: BaseInvoiceItem[];
+  /** Set on a Pass B page, so the UI can show how much to trust the read. */
+  legibility?: LegibilityReport;
+  /** Mean model confidence, 0..1, when the page was read by AI. */
+  aiConfidence?: number;
   invoiceNumber?: string | null;
   refNumber?: string | null;
 }
@@ -116,35 +127,6 @@ const FIELD_DEFINITIONS = [
   { key: 'mfg_date', label: 'Mfg. Date', required: false },
   { key: 'expiry_date', label: 'Expiry Date', required: false },
 ] as const;
-
-function autoDetectMapping(headers: string[]): ColumnMapping {
-  const mapping: ColumnMapping = {};
-  const normalized = headers.map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
-
-  const patterns: Record<keyof ColumnMapping, string[]> = {
-    description: ['description', 'itemdescription', 'name', 'itemname', 'product', 'productname', 'item'],
-    quantity: ['quantity', 'qty', 'amount', 'count'],
-    unit_price: ['unitprice', 'price', 'cost', 'unitcost', 'rate'],
-    serial_number: ['serialnumber', 'serialno', 'serial', 'sn', 'code'],
-    category: ['category', 'cat', 'type', 'itemtype'],
-    weight_kg: ['weightkg', 'weight', 'wt', 'weightinkg'],
-    volume_m3: ['volumem3', 'volume', 'vol'],
-    batch_number: ['batchnumber', 'batchno', 'batch', 'lot'],
-    mfg_date: ['mfgdate', 'manufacturingdate', 'mfg', 'proddate'],
-    expiry_date: ['expirydate', 'expiry', 'expdate', 'exp'],
-  };
-
-  for (const [field, fieldPatterns] of Object.entries(patterns)) {
-    for (let i = 0; i < normalized.length; i++) {
-      if (fieldPatterns.some(p => normalized[i].includes(p) || p.includes(normalized[i]))) {
-        mapping[field as keyof ColumnMapping] = String(i);
-        break;
-      }
-    }
-  }
-
-  return mapping;
-}
 
 function classifyFile(file: File): 'sheet' | 'image' | null {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
@@ -216,11 +198,73 @@ function withEdit(item: ParsedInvoiceItem, edit: Partial<BaseInvoiceItem>): Pars
   };
 }
 
+/**
+ * Whether a page's rows come from a column mapping rather than from a
+ * layout-specific scrape.
+ *
+ * This is deliberately about `rawData`, not about `kind`. An image page takes
+ * the mapped route whenever parseInvoiceText did not recognise its layout, so
+ * keying on `kind === 'sheet'` would leave those pages permanently unmapped and
+ * their rows out of the invoice.
+ */
+function isMappable(page: UploadPage): boolean {
+  return page.ocrItems === undefined && page.rawData.length > 0;
+}
+
+/**
+ * Fields that must be mapped before a page's rows can be used.
+ *
+ * A photographed page gets a shorter list: delivery notes and requisition lists
+ * routinely carry no prices at all, and blocking the whole import on a price
+ * column that does not exist on the paper is worse than importing at zero and
+ * letting the operator fill prices in on the preview step.
+ */
+function requiredFields(page: UploadPage): (keyof ColumnMapping)[] {
+  const keys = FIELD_DEFINITIONS.filter(f => f.required).map(f => f.key as keyof ColumnMapping);
+  return page.kind === 'image' ? keys.filter(k => k !== 'unit_price') : keys;
+}
+
+/** Confidence at which a catalog hit counts as "this row found its item". */
+const CATALOG_HIT_THRESHOLD = 0.62;
+
+/**
+ * Share of reconstructed rows that resolve to a catalog item.
+ *
+ * Every cell of a row is tried, and each cell contributes its vocabulary
+ * variants ("Tabs pcm" -> "paracetamol tablet"), because at this point we do not
+ * yet know which column holds the description — the mapping has not been chosen.
+ * A single confident hit anywhere in the row is enough to call it recovered.
+ *
+ * Returns null when there is no catalog to match against, which the caller
+ * distinguishes from "a catalog was tried and found nothing".
+ */
+function catalogMatchRatio(rows: string[][], catalog: Item[]): number | null {
+  if (catalog.length === 0 || rows.length === 0) return null;
+
+  const hits = rows.filter((row) =>
+    row.some((cell) => {
+      const text = (cell ?? '').trim();
+      if (text.length < 3) return false;
+      return matchVariants(text).some((variant) => {
+        const result = fuzzyMatch(normalizeName(variant), catalog, CATALOG_HIT_THRESHOLD, (item) =>
+          normalizeName(item.item_name),
+        );
+        return result !== null;
+      });
+    }),
+  ).length;
+
+  return hits / rows.length;
+}
+
+function isPageUnmapped(page: UploadPage): boolean {
+  return isMappable(page) && requiredFields(page).some(key => page.mapping[key] === undefined);
+}
+
 function buildPageItems(page: UploadPage, pageIndex: number): ParsedInvoiceItem[] {
   const sourceLabel = `P${pageIndex + 1}`;
-  const base: BaseInvoiceItem[] = page.kind === 'image'
-    ? (page.ocrItems ?? [])
-    : page.rawData.map((row, i) => validateRow(row, i + 2, page.mapping));
+  const base: BaseInvoiceItem[] = page.ocrItems
+    ?? page.rawData.map((row, i) => validateRow(row, i + 2, page.mapping));
 
   return base.map((item, i) => ({
     ...item,
@@ -231,7 +275,7 @@ function buildPageItems(page: UploadPage, pageIndex: number): ParsedInvoiceItem[
 }
 
 function pageItemCount(page: UploadPage): number {
-  return page.kind === 'image' ? (page.ocrItems?.length ?? 0) : page.rawData.length;
+  return page.ocrItems?.length ?? page.rawData.length;
 }
 
 interface UploadFileFormProps {
@@ -253,6 +297,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
   const [packagingRequired, setPackagingRequired] = useState(false);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<Partial<BaseInvoiceItem>>({});
+  const [aiBusyPageId, setAiBusyPageId] = useState<string | null>(null);
 
   // Pages are mutated from async parse loops — keep a synchronous mirror so those
   // loops always read the freshest list without stale-closure surprises.
@@ -276,6 +321,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
   const { data: facilitiesData } = useFacilities();
   const { data: itemsData } = useItems();
   const createInvoice = useCreateInvoice();
+  const { isRequisitionExtractEnabled } = useAiSettings();
 
   // Keep catalog ref current so OCR callback always has the latest items list.
   useEffect(() => {
@@ -316,39 +362,17 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
     setParsedItems(items);
   }, []);
 
-  const parseCSVFile = async (f: File): Promise<string[][]> => {
-    return new Promise((resolve, reject) => {
-      Papa.parse(f, {
-        header: false,
-        skipEmptyLines: true,
-        complete: (results) => resolve(results.data as string[][]),
-        error: (error) => reject(new Error(`CSV parse error: ${error.message}`)),
-      });
-    });
-  };
-
-  const parseExcelFile = async (f: File): Promise<string[][]> => {
-    const buffer = await f.arrayBuffer();
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
-    const worksheet = workbook.worksheets[0];
-    if (!worksheet) throw new Error('Empty workbook');
-
-    const data: string[][] = [];
-    worksheet.eachRow((row) => {
-      const values = (row.values as any[]).slice(1).map(cell => String(cell ?? '').trim());
-      data.push(values);
-    });
-    return data;
-  };
-
   const processSheetPage = async (page: UploadPage) => {
     try {
       updatePage(page.id, { progress: 20, statusText: 'Reading file…' });
       const ext = page.file.name.split('.').pop()?.toLowerCase();
-      const data = ext === 'csv'
-        ? await parseCSVFile(page.file)
-        : await parseExcelFile(page.file);
+      // doc-extract owns the readers so a `.xls` upload gets the container
+      // sniffing (HTML-table exports, renamed .xlsx, delimited text) rather than
+      // exceljs failing on a file it was never given a chance to identify.
+      const grid = ext === 'csv'
+        ? await extractCsvGrid(page.file)
+        : await extractXlsxSheetGrid(page.file, 0);
+      const data = grid.cells;
 
       if (data.length < 2) {
         throw new Error('File must have a header row and at least one data row');
@@ -384,27 +408,192 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
     }
   };
 
+  /**
+   * Pass B — only reached when Pass A recognised no line items.
+   *
+   * A second OCR pass, this time preprocessed with AUTO segmentation and word
+   * boxes, so doc-extract can rebuild the page's real columns geometrically.
+   * That is what lets a delivery note or a differently-laid-out invoice be
+   * mapped instead of dead-ending.
+   *
+   * Before any of it is shown, the read is scored. Tesseract returns
+   * confident-looking nonsense for handwriting, and turning that into rows with
+   * a "22 line items detected" badge is worse than admitting defeat.
+   */
+  const processImageFallback = async (
+    page: UploadPage,
+    invoiceNumber: string | null,
+    refNumber: string | null,
+  ) => {
+    updatePage(page.id, { progress: 0, statusText: 'Rereading the page…' });
+    const { grid, text, runs } = await extractImageGridWithText(page.file, (pct) => {
+      updatePage(page.id, { progress: pct, statusText: `Rereading the page… ${pct}%` });
+    });
+
+    const legibility = assessLegibility(text, runs);
+    const patch = finishGrid(grid, ALL_INVOICE_SYNONYMS);
+    const headers = patch.headers ?? [];
+    const dataRows = patch.dataRows ?? [];
+
+    // Ask the catalog before deciding the read is unusable. The text is not the
+    // deliverable — a matched item is — and retrieval is far more tolerant of a
+    // bad read than the raw string suggests. See shouldWithhold().
+    const matchRatio = catalogMatchRatio(dataRows, catalogItemsRef.current);
+    if (shouldWithhold(legibility, matchRatio)) {
+      updatePage(page.id, {
+        status: 'error',
+        progress: 100,
+        statusText: undefined,
+        error: illegibleMessage(legibility, true),
+      });
+      return;
+    }
+
+    if (dataRows.length === 0) {
+      updatePage(page.id, {
+        status: 'error',
+        progress: 100,
+        statusText: undefined,
+        error:
+          'Text was read from this image, but no line items could be picked out of it. '
+          + 'Crop the photo to just the items table and retry, or enter the items manually.',
+      });
+      return;
+    }
+
+    updatePage(page.id, {
+      status: 'ready',
+      progress: 100,
+      statusText: undefined,
+      headers,
+      rawData: dataRows,
+      mapping: autoDetectMapping(headers),
+      ocrItems: undefined,
+      legibility,
+      invoiceNumber,
+      refNumber,
+    });
+  };
+
+  /**
+   * Pass C — the vision model, and only ever on an explicit click.
+   *
+   * Never automatic. Local OCR is free and the model is not, so the operator
+   * decides when a page is worth spending on; the illegible-page message offers
+   * this rather than triggering it.
+   */
+  const extractPageWithAi = async (page: UploadPage) => {
+    setAiBusyPageId(page.id);
+    updatePage(page.id, { status: 'parsing', progress: 40, statusText: 'Reading with AI…' });
+
+    try {
+      const result = await extractImageWithAi({
+        file: page.file,
+        label: page.file.name,
+        catalog: catalogItemsRef.current,
+      });
+
+      if (result.rows.length === 0) {
+        updatePage(page.id, {
+          status: 'error',
+          progress: 100,
+          statusText: undefined,
+          error: 'The AI could not find any line items on this page. Enter the items manually.',
+        });
+        return;
+      }
+
+      const catalog = catalogItemsRef.current;
+      const ocrItems: BaseInvoiceItem[] = result.rows.map((row, index) => {
+        // The model may propose a catalog id; ai.ts has already discarded any it
+        // could not have known. Prefer that, then fall back to local matching.
+        const proposed = row.catalog_item_id
+          ? catalog.find((item) => item.id === row.catalog_item_id)
+          : undefined;
+        const local = proposed
+          ? null
+          : fuzzyMatch(normalizeName(row.raw_name), catalog, 0.65, (item) =>
+              normalizeName(item.item_name),
+            );
+        const matchedItem = proposed ?? local?.match;
+
+        const quantity = row.quantity ?? 0;
+        const errors: string[] = [];
+        if (!row.raw_name.trim()) errors.push('Missing description');
+        if (quantity <= 0) errors.push('Invalid quantity');
+
+        return {
+          row: index + 1,
+          description: row.raw_name,
+          quantity,
+          // A requisition note carries no prices; the operator fills them in.
+          unit_price: 0,
+          total_price: 0,
+          unit_pack: row.unit ?? matchedItem?.unit_pack,
+          category: matchedItem?.category ?? undefined,
+          weight_kg: matchedItem?.weight_kg ?? undefined,
+          volume_m3: matchedItem?.volume_m3 ?? undefined,
+          matchedItem,
+          matchScore: proposed ? 1 : local?.score,
+          isValid: errors.length === 0,
+          errors,
+        };
+      });
+
+      updatePage(page.id, {
+        status: 'ready',
+        progress: 100,
+        statusText: undefined,
+        error: undefined,
+        ocrItems,
+        headers: [],
+        rawData: [],
+        aiConfidence:
+          result.rows.reduce((sum, r) => sum + (r.confidence ?? 0), 0) / result.rows.length,
+      });
+
+      toast.success(`AI read ${ocrItems.length} line item(s) from ${page.file.name}`);
+      for (const warning of result.warnings.slice(0, 3)) toast.warning(warning);
+      rebuildItems();
+    } catch (error) {
+      updatePage(page.id, {
+        status: 'error',
+        progress: 100,
+        statusText: undefined,
+        error:
+          error instanceof AiExtractionError || error instanceof Error
+            ? error.message
+            : 'AI extraction failed.',
+      });
+    } finally {
+      setAiBusyPageId(null);
+    }
+  };
+
   const processImagePage = async (page: UploadPage) => {
     const previewUrl = URL.createObjectURL(page.file);
     objectUrlsRef.current.push(previewUrl);
     updatePage(page.id, { previewUrl, statusText: 'Loading OCR engine…' });
 
     try {
+      // ---- Pass A: the path that already worked -------------------------------
+      //
+      // Identical to what shipped before the grid fallback existed: SINGLE_BLOCK
+      // segmentation on the untreated image. parseInvoiceText is a line parser
+      // anchored on a dd-MMM-yy expiry column and was written against exactly
+      // this output, so nothing here may change — swapping the page mode to AUTO
+      // and binarising the input broke it once already. New capability goes in
+      // Pass B, after this has had its chance.
       updatePage(page.id, { statusText: 'Recognising text…' });
-      const text = await ocrInvoiceImage(page.file, (pct) => {
+      const blockText = await ocrInvoiceImage(page.file, (pct) => {
         updatePage(page.id, { progress: pct, statusText: `Recognising text… ${pct}%` });
       });
 
       updatePage(page.id, { statusText: 'Extracting line items…' });
-      const { invoiceNumber, refNumber, items } = parseInvoiceText(text);
+      const { invoiceNumber, refNumber, items } = parseInvoiceText(blockText);
 
       if (items.length === 0) {
-        updatePage(page.id, {
-          status: 'error',
-          progress: 100,
-          statusText: undefined,
-          error: 'Could not extract line items from this image. Try a higher-quality scan.',
-        });
+        await processImageFallback(page, invoiceNumber, refNumber);
         return;
       }
 
@@ -516,7 +705,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
       // Sheets need mapping before their rows can join the invoice; images don't.
       const needsMapping = accepted.some(p => {
         const current = pagesRef.current.find(x => x.id === p.id);
-        return current?.kind === 'sheet' && current.status === 'ready';
+        return current ? isPageUnmapped(current) : false;
       });
       if (needsMapping) {
         setStep('mapping');
@@ -584,7 +773,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
     const source = pagesRef.current.find(p => p.id === activePageId);
     if (!source) return;
     commitPages(prev => prev.map(p =>
-      p.kind === 'sheet' && p.id !== source.id ? { ...p, mapping: { ...source.mapping } } : p,
+      isMappable(p) && p.id !== source.id ? { ...p, mapping: { ...source.mapping } } : p,
     ));
   };
 
@@ -633,13 +822,17 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
   };
 
   const activePage = pages.find(p => p.id === activePageId) ?? null;
-  const sheetPages = pages.filter(p => p.kind === 'sheet' && p.status === 'ready');
   const readyPages = pages.filter(p => p.status === 'ready');
+  const mappablePages = readyPages.filter(isMappable);
   const detectedItemCount = readyPages.reduce((sum, p) => sum + pageItemCount(p), 0);
 
-  const unmappedPages = useMemo(() => sheetPages.filter(page =>
-    FIELD_DEFINITIONS.some(f => f.required && page.mapping[f.key as keyof ColumnMapping] === undefined),
-  ), [sheetPages]);
+  const unmappedPages = useMemo(
+    () => mappablePages.filter(isPageUnmapped),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pages],
+  );
+
+  const pageRequiredFields = activePage ? requiredFields(activePage) : [];
 
   const canContinue = !isProcessing && readyPages.length > 0 && unmappedPages.length === 0;
 
@@ -722,8 +915,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
       {pages.map((page, index) => {
         const isActive = page.id === activePageId;
         const PageIcon = page.kind === 'image' ? ImageIcon : FileSpreadsheet;
-        const needsMapping = page.kind === 'sheet' && page.status === 'ready'
-          && FIELD_DEFINITIONS.some(f => f.required && page.mapping[f.key as keyof ColumnMapping] === undefined);
+        const needsMapping = isPageUnmapped(page);
         return (
           <div
             key={page.id}
@@ -893,15 +1085,42 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                   <AlertTriangle className="h-4 w-4" />
                   <span>{activePage.error}</span>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => removePage(activePage.id)}>
-                  <Trash2 className="h-3.5 w-3.5 mr-1" />
-                  Remove this page
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {/*
+                    The escalation the illegible-page message points at. Offered,
+                    never taken automatically — the model costs money and the
+                    operator decides.
+                  */}
+                  {activePage.kind === 'image' && isRequisitionExtractEnabled && (
+                    <Button
+                      size="sm"
+                      onClick={() => void extractPageWithAi(activePage)}
+                      disabled={aiBusyPageId !== null}
+                    >
+                      {aiBusyPageId === activePage.id ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 mr-1" />
+                      )}
+                      Extract with AI
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={() => removePage(activePage.id)}>
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Remove this page
+                  </Button>
+                </div>
+                {activePage.kind === 'image' && !isRequisitionExtractEnabled && (
+                  <p className="text-xs text-muted-foreground">
+                    AI extraction can read handwriting, but it is turned off for this workspace.
+                    An administrator can enable it in Settings → AI.
+                  </p>
+                )}
               </div>
             )}
 
-            {/* Image page — parsed by OCR, nothing to map */}
-            {activePage?.status === 'ready' && activePage.kind === 'image' && (
+            {/* Image page whose layout parseInvoiceText recognised — nothing to map */}
+            {activePage?.status === 'ready' && activePage.ocrItems !== undefined && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-muted-foreground mb-2">Page image</p>
@@ -937,16 +1156,54 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
               </div>
             )}
 
-            {/* Sheet page — column mapping + file preview */}
-            {activePage?.status === 'ready' && activePage.kind === 'sheet' && (
+            {/* Sheet page, or an image whose layout had to fall back to columns */}
+            {activePage?.status === 'ready' && isMappable(activePage) && (
               <div className="grid grid-cols-2 gap-4">
                 {/* Mapping */}
                 <div>
+                  {activePage.kind === 'image' && (
+                    <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs space-y-1">
+                      <p>
+                        This photo did not match a known invoice layout, so its columns were
+                        reconstructed from the page. Check the mapping against the preview before
+                        continuing — prices are optional here and default to 0.
+                      </p>
+                      {activePage.legibility?.meanConfidence != null && (
+                        <p className="text-muted-foreground">
+                          Text recogniser confidence:{' '}
+                          <span className="font-medium tabular-nums">
+                            {Math.round(activePage.legibility.meanConfidence)}%
+                          </span>
+                          {activePage.legibility.meanConfidence < 80 &&
+                            ' — read every row before continuing.'}
+                        </p>
+                      )}
+                      {/* A weak-but-passing read is the other place AI is worth
+                          offering: the rows are usable, but not obviously right. */}
+                      {isRequisitionExtractEnabled &&
+                        (activePage.legibility?.meanConfidence ?? 100) < 80 && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 px-2 text-xs"
+                            onClick={() => void extractPageWithAi(activePage)}
+                            disabled={aiBusyPageId !== null}
+                          >
+                            {aiBusyPageId === activePage.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3 w-3" />
+                            )}
+                            Read this page with AI instead
+                          </Button>
+                        )}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between mb-2 gap-2">
                     <p className="text-xs text-muted-foreground">
                       Map file columns to invoice fields
                     </p>
-                    {sheetPages.length > 1 && (
+                    {mappablePages.length > 1 && (
                       <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={copyMappingToAllPages}>
                         <Copy className="h-3 w-3 mr-1" />
                         Apply to all pages
@@ -958,11 +1215,13 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                       {FIELD_DEFINITIONS.map((field) => {
                         const value = activePage.mapping[field.key as keyof ColumnMapping];
                         const isMapped = value !== undefined;
+                        // Required-ness is per page: see requiredFields().
+                        const isRequired = pageRequiredFields.includes(field.key as keyof ColumnMapping);
                         return (
                           <div key={field.key} className="space-y-1">
                             <Label className="text-xs">
                               {field.label}
-                              {field.required && <span className="text-destructive ml-1">*</span>}
+                              {isRequired && <span className="text-destructive ml-1">*</span>}
                             </Label>
                             <Select
                               value={value ?? '__none__'}
@@ -970,7 +1229,7 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                             >
                               <SelectTrigger className={cn(
                                 'h-8',
-                                field.required && !isMapped && 'border-destructive'
+                                isRequired && !isMapped && 'border-destructive'
                               )}>
                                 <SelectValue placeholder="Select column...">
                                   {isMapped ? activePage.headers[parseInt(value!, 10)] : 'Select column...'}
@@ -1220,10 +1479,10 @@ export function UploadFileForm({ onClose, onSubmitData, onPackagingRequiredChang
                           <div className="flex items-center gap-0.5">
                             {editingUid === item.uid ? (
                               <>
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={saveEdit}>
+                                <Button aria-label="Confirm" variant="ghost" size="icon" className="h-7 w-7" onClick={saveEdit}>
                                   <Check className="h-3.5 w-3.5 text-green-600" />
                                 </Button>
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={cancelEdit}>
+                                <Button aria-label="Close" variant="ghost" size="icon" className="h-7 w-7" onClick={cancelEdit}>
                                   <X className="h-3.5 w-3.5 text-muted-foreground" />
                                 </Button>
                               </>

@@ -56,7 +56,7 @@ export function NewRequisitionWizard({ open, onOpenChange }: NewRequisitionWizar
           <div className="flex justify-between items-center">
             <DialogTitle className="text-xl font-semibold flex items-center gap-2">
               {step === 'form' && (
-                <Button variant="ghost" size="icon" onClick={handleBack} className="h-6 w-6">
+                <Button aria-label="Back" variant="ghost" size="icon" onClick={handleBack} className="h-6 w-6">
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
               )}
@@ -123,7 +123,8 @@ function ModeSelector({ onSelect }: ModeSelectorProps) {
       mode: 'upload',
       icon: Upload,
       title: 'Upload File',
-      description: 'Upload a CSV or document file and map data to requisition fields',
+      description:
+        'Upload a PDF, photo, Word, Excel or CSV file and map its data to requisition fields',
     },
     {
       mode: 'program',

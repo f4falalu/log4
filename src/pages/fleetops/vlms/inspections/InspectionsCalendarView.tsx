@@ -83,7 +83,7 @@ export function InspectionsCalendarView({ inspections, onClose }: InspectionsCal
               <CalendarIcon className="h-5 w-5 text-primary" />
               <CardTitle>Inspections Calendar</CardTitle>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button aria-label="List view" variant="ghost" size="icon" onClick={onClose}>
               <List className="h-5 w-5" />
             </Button>
           </CardHeader>

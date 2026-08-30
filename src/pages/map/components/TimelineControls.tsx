@@ -275,7 +275,7 @@ export function TimelineControls({
             <SkipBack className="h-4 w-4" />
           </Button>
 
-          <Button
+          <Button aria-label="Play or pause"
             variant="default"
             size="icon"
             onClick={togglePlayback}

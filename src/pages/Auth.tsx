@@ -159,7 +159,11 @@ export default function Auth() {
     // AuthCallback navigates here with state when a recovery token is expired/invalid,
     // or after a successful password reset.  Show login, not signup.
     if ((location.state as { defaultMode?: string } | null)?.defaultMode === 'login') return 'login';
-    return 'signup';
+    // Sign-in is the default: ProtectedRoute sends every unauthenticated visitor
+    // here, so the common arrival is a returning user whose session expired.
+    // Signup is reachable via the "Sign up" link and ?mode=signup.
+    if (searchParams.get('mode') === 'signup') return 'signup';
+    return 'login';
   });
   const [step, setStep] = useState<SignupStep>('credentials');
   const [otpStep, setOtpStep] = useState<OtpStep>('email');
@@ -733,6 +737,7 @@ export default function Auth() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -881,6 +886,7 @@ export default function Auth() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -1016,6 +1022,7 @@ export default function Auth() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
             >
               {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -1548,6 +1555,7 @@ export default function Auth() {
               <button
                 type="button"
                 onClick={() => setShowDriverPassword(!showDriverPassword)}
+                aria-label={showDriverPassword ? 'Hide password' : 'Show password'}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300"
               >
                 {showDriverPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -1579,7 +1587,11 @@ export default function Auth() {
                   if (!data) { setErrors({ identifier: 'No account found for this phone number.' }); return; }
                   email = data as string;
                 }
-                await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/callback` });
+                const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth?reset=true` });
+                if (resetError) {
+                  toast.error('Could not send reset email', { description: resetError.message });
+                  return;
+                }
                 toast.success('Password reset email sent', { description: `Check ${email} for a reset link.` });
               }}
               className="text-cyan-400 hover:text-cyan-300 font-medium"

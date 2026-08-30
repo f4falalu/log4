@@ -1,0 +1,30 @@
+{
+  "id": "sriv-54687",
+  "source": "Kano State Ministry of Health — Stores Receipt and Issue Voucher, SRIV No. 54687",
+  "notes": [
+    "The FORM is printed; every ENTRY is handwritten. This is the document that",
+    "defeated page-level legibility averaging: the printed chrome reads at ~85%",
+    "while not one data row was read.",
+    "Header: Health Facility 'Saung MPHC', Received From/Stock Issued to 'DMCSA',",
+    "Purpose ticked as 'Requisition', signatures dated 19/8/26.",
+    "The 'Unit' column holds pack size or strength, NOT the order unit — the order",
+    "unit is embedded in the quantity for the tin rows.",
+    "No prices are filled in anywhere on this form."
+  ],
+  "items": [
+    { "name": "IV Normal Saline",        "unit": "500ml",   "quantity": 40 },
+    { "name": "IVF Ringer lactate",      "unit": "500ml",   "quantity": 20 },
+    { "name": "IV Dextrose saline",      "unit": "500ml",   "quantity": 20 },
+    { "name": "Giving Set",              "unit": "Infusion","quantity": 50 },
+    { "name": "Butterfly needle",        "unit": "21G",     "quantity": 100 },
+    { "name": "5cc Syringe",             "unit": "5cc",     "quantity": 200 },
+    { "name": "2cc Syringe",             "unit": "2cc",     "quantity": 100 },
+    { "name": "Tabs PCM",                "unit": "1000",    "quantity": 2 },
+    { "name": "Tabs Ferrous Sulphate",   "unit": "1000",    "quantity": 3 },
+    { "name": "Tabs Folic acid",         "unit": "1000",    "quantity": 2 },
+    { "name": "Tabs Ibuprofen 200mg",    "unit": "1000",    "quantity": 1 },
+    { "name": "Inj Omeprazole",          "unit": "40mg",    "quantity": 10 },
+    { "name": "Inj Ceftriaxone",         "unit": "1g",      "quantity": 10 },
+    { "name": "Inj Artemether",          "unit": "80mg",    "quantity": 30 }
+  ]
+}

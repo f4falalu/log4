@@ -97,7 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {
-    const redirectUrl = `${window.location.origin}/auth/callback`;
+    // Must carry a query string: the recovery email template appends
+    // '&token_hash=...&type=recovery', so a bare path would collapse into the URL path.
+    const redirectUrl = `${window.location.origin}/auth?reset=true`;
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: redirectUrl,
     });

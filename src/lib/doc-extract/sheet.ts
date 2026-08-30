@@ -7,6 +7,7 @@
 
 import type { ExtractedGrid } from './types';
 import { EXTRACT_LIMITS } from './types';
+import { readLegacySheet, sniffSheetContainer } from './legacy-sheet';
 
 /** Normalise an exceljs cell value to a display string. */
 function cellToString(value: unknown): string {
@@ -58,6 +59,23 @@ export async function extractCsvGrid(file: File): Promise<ExtractedGrid> {
  * what the user sees in Excel.
  */
 export async function extractXlsxSheetGrid(file: File, sheetIndex: number): Promise<ExtractedGrid> {
+  // A `.xls` name may be a renamed .xlsx, an HTML table or delimited text. Sniff
+  // the bytes rather than trusting the extension — see legacy-sheet.ts.
+  const container = await sniffSheetContainer(file);
+  if (container !== 'zip') {
+    const tables = await readLegacySheet(file, container);
+    const table = tables[sheetIndex];
+    if (!table) {
+      throw new Error(`Sheet ${sheetIndex + 1} not found in "${file.name}".`);
+    }
+    return {
+      cells: table.cells,
+      headerRowIndex: -1,
+      headerConfidence: 0,
+      strategy: 'sheet-rows',
+    };
+  }
+
   const ExcelJS = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await file.arrayBuffer());
@@ -92,6 +110,17 @@ export async function extractXlsxSheetGrid(file: File, sheetIndex: number): Prom
 export async function listXlsxSheets(
   file: File,
 ): Promise<{ index: number; name: string; rowCount: number; headers: string[] }[]> {
+  const container = await sniffSheetContainer(file);
+  if (container !== 'zip') {
+    const tables = await readLegacySheet(file, container);
+    return tables.map((table, index) => ({
+      index,
+      name: table.name,
+      rowCount: Math.max(0, table.cells.length - 1),
+      headers: table.cells[0] ?? [],
+    }));
+  }
+
   const ExcelJS = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await file.arrayBuffer());

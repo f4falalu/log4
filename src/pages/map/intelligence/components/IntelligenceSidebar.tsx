@@ -98,6 +98,8 @@ export function IntelligenceSidebar({
             <Button
               variant="ghost"
               size="icon"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!collapsed}
               className="absolute -right-3 top-4 z-20 h-6 w-6 rounded-full border bg-background shadow-sm"
               onClick={() => setCollapsed((p) => !p)}
             >
@@ -300,7 +302,7 @@ function PlaybackSidebarContent({
             <Tooltip>
               <TooltipTrigger asChild>
                 <PopoverTrigger asChild>
-                  <Button
+                  <Button aria-label="Pick a date"
                     variant={filterDate ? 'default' : 'outline'}
                     size="icon"
                     className="h-9 w-9 shrink-0"
@@ -388,7 +390,7 @@ function LayerToggleRow({
       {count !== undefined && (
         <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{count}</Badge>
       )}
-      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onToggle}>
+      <Button aria-label="Toggle visibility" variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onToggle}>
         {visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />}
       </Button>
     </div>

@@ -304,7 +304,7 @@ function SlotCell({
           {assignment.facility_name?.split(' ')[0] || 'Assigned'}
         </span>
         {/* Unassign button */}
-        <Button
+        <Button aria-label="Close"
           variant="ghost"
           size="icon"
           className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground shadow-sm"

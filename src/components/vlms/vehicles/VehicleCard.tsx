@@ -68,7 +68,7 @@ export function VehicleCard({ vehicle, onView, onEdit, onDelete }: VehicleCardPr
           {/* Actions Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
+              <Button aria-label="More actions"
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"

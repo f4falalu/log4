@@ -18,10 +18,15 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-// Major-pinned, matching the `@supabase/supabase-js@2` convention used across
-// these functions.
-import Anthropic from 'https://esm.sh/@anthropic-ai/sdk@0';
 import { corsHeaders } from '../_shared/cors.ts';
+import {
+  callVisionProvider,
+  pingVisionProvider,
+  ProviderError,
+  type ContentPart,
+  type ProviderConfig,
+  type ProviderKind,
+} from '../_shared/vision-provider.ts';
 
 const DEFAULT_MODEL = 'claude-opus-5';
 
@@ -108,7 +113,7 @@ const RESPONSE_SCHEMA = {
 
 function buildSystemPrompt(hasCatalog: boolean): string {
   return [
-    'You read health-programme requisition documents (store issue vouchers, program requisition sheets, stock request forms) and extract their line items.',
+    'You read health-programme requisition documents (store issue vouchers, program requisition sheets, stock request forms, and handwritten facility request notes) and extract their line items.',
     'A human reviews everything you return before it is saved, so flag uncertainty rather than resolving it silently.',
     '',
     'QUANTITIES',
@@ -119,7 +124,18 @@ function buildSystemPrompt(hasCatalog: boolean): string {
     '- Strip thousands separators. If a number is genuinely ambiguous (e.g. "1.200"), choose the reading consistent with the other rows and add a line to `warnings`.',
     '',
     'ITEM NAMES',
-    '- `raw_name` must be a verbatim transcription of what is printed. Do not normalise, expand abbreviations, or correct spelling — the client matches and audits against this text.',
+    '- `raw_name` must be a verbatim transcription of what the document says. Do not normalise, expand abbreviations, or correct spelling — the client matches and audits against this text, and it has its own vocabulary layer for expanding shorthand.',
+    '- Transcribe the shorthand as written: "Tabs pcm", "Inj", "Syr", "IVF R/Lactate", "Sus". Do not helpfully turn these into "Paracetamol tablets" or "Ringer\'s Lactate".',
+    '',
+    'HANDWRITING',
+    '- Many of these documents are handwritten notes photographed on a phone, not printed forms. Read them as a person would: use the surrounding words, the drug vocabulary and the list structure to resolve unclear letters.',
+    '- When a word is genuinely ambiguous, transcribe your best reading and lower `confidence` for that row. Say what the alternatives were in `notes`. Never silently pick one reading of a drug name and present it as certain.',
+    '- Do not correct what you can read clearly. If the page says "Maxiron", return "Maxiron" even if "Maxolon" seems more likely — flag the doubt in `notes` instead.',
+    '',
+    'READ THE WHOLE PAGE',
+    '- These notes routinely continue outside the main numbered list: a second column down the right-hand side, items squeezed into margins, additions below a signature, or a continuation on the reverse.',
+    '- Sweep the entire image for line items before returning, and include them. Numbering may restart or continue; follow the numbers the page actually shows.',
+    '- Say in `notes` where a row came from when it was not part of the main list, so a reviewer can find it on the page.',
     '',
     'ROWS TO SKIP',
     '- Totals, subtotals, section headings, signature blocks, page footers.',
@@ -153,8 +169,25 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-async function resolveModel(authHeader: string | null): Promise<string> {
-  if (!authHeader) return DEFAULT_MODEL;
+/**
+ * Read the workspace's AI configuration.
+ *
+ * Provider, model and base URL all live in `workspace_settings.metadata.ai`, so
+ * changing model — or moving from a hosted API to a self-hosted GPU — is a
+ * settings edit rather than a deploy. The API key stays in the function's env,
+ * never in the database.
+ *
+ * Never throws: a settings lookup failure falls back to the Anthropic default
+ * rather than taking the whole extraction down with it.
+ */
+async function resolveProvider(authHeader: string | null): Promise<ProviderConfig | null> {
+  const fallback = (): ProviderConfig | null => {
+    const key = Deno.env.get('ANTHROPIC_API_KEY');
+    return key ? { kind: 'anthropic', model: DEFAULT_MODEL, apiKey: key } : null;
+  };
+
+  if (!authHeader) return fallback();
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -163,7 +196,7 @@ async function resolveModel(authHeader: string | null): Promise<string> {
     );
 
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return DEFAULT_MODEL;
+    if (!user) return fallback();
 
     const { data: membership } = await supabase
       .from('workspace_members')
@@ -171,7 +204,7 @@ async function resolveModel(authHeader: string | null): Promise<string> {
       .eq('user_id', user.id)
       .limit(1)
       .single();
-    if (!membership) return DEFAULT_MODEL;
+    if (!membership) return fallback();
 
     const { data: settings } = await supabase
       .from('workspace_settings')
@@ -179,11 +212,26 @@ async function resolveModel(authHeader: string | null): Promise<string> {
       .eq('workspace_id', membership.workspace_id)
       .maybeSingle();
 
-    const modelId = (settings?.metadata as Record<string, any> | null)?.ai?.model_id;
-    return typeof modelId === 'string' && modelId.trim() ? modelId : DEFAULT_MODEL;
+    const ai = (settings?.metadata as Record<string, any> | null)?.ai ?? {};
+    const kind: ProviderKind = ai.provider === 'openai_compatible'
+      ? 'openai_compatible'
+      : 'anthropic';
+
+    const model = typeof ai.model_id === 'string' && ai.model_id.trim()
+      ? ai.model_id.trim()
+      : DEFAULT_MODEL;
+
+    if (kind === 'openai_compatible') {
+      const key = Deno.env.get('OPENAI_COMPATIBLE_API_KEY');
+      const baseUrl = typeof ai.base_url === 'string' ? ai.base_url.trim() : '';
+      if (!key || !baseUrl) return null;
+      return { kind, model, apiKey: key, baseUrl };
+    }
+
+    return fallback() && { kind: 'anthropic', model, apiKey: Deno.env.get('ANTHROPIC_API_KEY')! };
   } catch (_err) {
     // Settings lookup is a convenience, never a hard dependency.
-    return DEFAULT_MODEL;
+    return fallback();
   }
 }
 
@@ -214,36 +262,31 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
-  if (!apiKey) {
-    return json(
-      {
-        error: 'provider_not_configured',
-        message:
-          'ANTHROPIC_API_KEY is not set for this project. Set it with: supabase secrets set ANTHROPIC_API_KEY=…',
-      },
-      503
-    );
-  }
-
-  const anthropic = new Anthropic({ apiKey });
   let model = DEFAULT_MODEL;
 
   try {
     const body = await req.json().catch(() => ({}));
     const mode = body.mode ?? 'extract';
-    model = await resolveModel(req.headers.get('Authorization'));
+
+    const provider = await resolveProvider(req.headers.get('Authorization'));
+    if (!provider) {
+      return json(
+        {
+          error: 'provider_not_configured',
+          message:
+            'No AI provider is configured. Either set ANTHROPIC_API_KEY, or choose an ' +
+            'OpenAI-compatible provider in Settings → AI and set OPENAI_COMPATIBLE_API_KEY ' +
+            'plus a base URL.',
+        },
+        503
+      );
+    }
+    model = provider.model;
 
     // --- Connectivity probe, shared with the AI Configuration settings page ---
     if (mode === 'ping') {
-      // Thinking is on by default on current models, so the budget must cover
-      // it plus the reply or the response truncates before any text lands.
-      const probe = await anthropic.messages.create({
-        model,
-        max_tokens: 1024,
-        messages: [{ role: 'user', content: 'Reply with the single word: ok' }],
-      });
-      return json({ ok: true, model, stop_reason: probe.stop_reason });
+      const probe = await pingVisionProvider(provider);
+      return json({ ...probe, provider: provider.kind });
     }
 
     // --- Inputs --------------------------------------------------------------
@@ -320,54 +363,56 @@ serve(async (req) => {
       }
     }
 
-    // `output_config` constrains the reply to RESPONSE_SCHEMA. Cast once here
-    // rather than per-field — the SDK's published types may lag the parameter.
-    const params = {
-      model,
-      max_tokens: 16000,
-      system: buildSystemPrompt(catalog.length > 0),
-      messages: [{ role: 'user', content }],
-      output_config: {
-        format: { type: 'json_schema', schema: RESPONSE_SCHEMA },
-      },
-    };
+    // The provider layer serialises `content` for whichever wire format is in
+    // use and normalises how the reply reports trouble — see _shared/vision-provider.ts.
+    const reply = await callVisionProvider(
+      provider,
+      buildSystemPrompt(catalog.length > 0),
+      content as ContentPart[],
+      RESPONSE_SCHEMA
+    );
 
-    // deno-lint-ignore no-explicit-any
-    const response = await anthropic.messages.create(params as any);
-
-    // Check stop_reason before touching content — a refusal has no usable body.
-    if (response.stop_reason === 'refusal') {
+    // Check the outcome before touching the body — a refusal has no usable one.
+    if (reply.finish === 'refusal') {
       return json(
         {
           error: 'refusal',
           message:
             'The model declined to read this document. Try a clearer scan, or enter the items manually.',
-          details: response.stop_details ?? null,
         },
         422
       );
     }
 
-    const firstText = response.content?.find(
-      (block: { type: string }) => block.type === 'text'
-    ) as { text?: string } | undefined;
-
-    if (!firstText?.text) {
+    if (!reply.text.trim()) {
       return json(
         {
           error: 'empty_response',
-          message: `The model returned no extraction (stop_reason: ${response.stop_reason}).`,
+          message: `The model returned no extraction (finished: ${reply.finish}).`,
         },
         502
       );
     }
 
+    // A truncated reply is usually unparseable JSON, and saying so is more use
+    // than "malformed JSON" — the fix is a smaller document, not a retry.
+    if (reply.finish === 'length') {
+      warnings.push(
+        'The model hit its output limit; some line items may be missing. Split the document if rows are absent.'
+      );
+    }
+
     let parsed: Record<string, any>;
     try {
-      parsed = JSON.parse(firstText.text);
+      parsed = JSON.parse(reply.text);
     } catch (_err) {
       return json(
-        { error: 'invalid_response', message: 'The model returned malformed JSON.' },
+        {
+          error: 'invalid_response',
+          message: reply.finish === 'length'
+            ? 'The model ran out of output space part-way through. Split the document and try again.'
+            : `The model returned malformed JSON (json mode: ${reply.jsonMode}).`,
+        },
         502
       );
     }
@@ -393,12 +438,18 @@ serve(async (req) => {
       notes: parsed.notes ?? '',
       model,
       catalog_size: catalog.length,
-      usage: response.usage,
+      provider: provider.kind,
+      // Which rung of the JSON ladder worked. Worth surfacing: a backend stuck
+      // on 'prompt_only' is one schema violation away from a parse failure.
+      json_mode: reply.jsonMode,
     });
   } catch (error) {
+    // ProviderError carries the upstream HTTP status, so the branches below
+    // behave the same whichever provider produced the failure.
     const status = (error as { status?: number })?.status;
     const message = (error as Error)?.message ?? 'Unknown error';
-    console.error('requisition-extract failed:', { status, message });
+    const detail = error instanceof ProviderError ? error.detail : '';
+    console.error('requisition-extract failed:', { status, message, detail });
 
     if (status === 429) {
       return json(

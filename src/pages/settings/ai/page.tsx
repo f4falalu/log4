@@ -43,9 +43,42 @@ const PROVIDER_OPTIONS: { value: AiProvider; label: string; description: string 
     description: 'Vision analysis for the vehicle Co-Pilot and other AI features',
   },
   {
+    value: 'openai_compatible',
+    label: 'OpenAI-compatible endpoint',
+    description:
+      'Open-weight models (Qwen2.5-VL, olmOCR and similar) via Together, OpenRouter, DeepInfra, or your own vLLM server',
+  },
+  {
     value: 'none',
     label: 'Disabled',
     description: 'Turn off all AI features across the workspace',
+  },
+];
+
+/**
+ * Starting points for the open-weight path, offered as a hint rather than a
+ * fixed list.
+ *
+ * The model id is free text on purpose: this catalogue turns over monthly, and a
+ * hard-coded picker would be stale before it shipped. Nothing here is a
+ * recommendation — measure a candidate on your own documents first, since the
+ * published document-parsing benchmarks are printed text, not handwriting.
+ */
+const OPEN_MODEL_HINTS: { url: string; label: string; models: string }[] = [
+  {
+    url: 'https://api.together.xyz/v1',
+    label: 'Together AI',
+    models: 'Qwen/Qwen2.5-VL-72B-Instruct',
+  },
+  {
+    url: 'https://openrouter.ai/api/v1',
+    label: 'OpenRouter',
+    models: 'qwen/qwen2.5-vl-72b-instruct',
+  },
+  {
+    url: 'http://localhost:11434/v1',
+    label: 'Ollama (local, not reachable from edge functions)',
+    models: 'qwen2.5vl:7b',
   },
 ];
 
@@ -127,6 +160,7 @@ export default function SettingsAiPage() {
   }
 
   const aiDisabled = form.provider === 'none';
+  const isOpenCompatible = form.provider === 'openai_compatible';
 
   return (
     <div className="max-w-2xl">
@@ -163,6 +197,47 @@ export default function SettingsAiPage() {
         </Select>
       </SettingsSection>
 
+      {/* Endpoint — open-weight path only */}
+      {isOpenCompatible && (
+        <SettingsSection
+          title="Endpoint"
+          description="The OpenAI-compatible base URL to call. Change this to move between hosted providers, or to your own server."
+        >
+          <div className="space-y-3">
+            <Input
+              value={form.base_url}
+              onChange={(e) => patch({ base_url: e.target.value })}
+              placeholder="https://api.together.xyz/v1"
+              spellCheck={false}
+              aria-label="OpenAI-compatible base URL"
+            />
+            {!form.base_url.trim() && (
+              <p className="text-xs text-destructive">
+                A base URL is required before AI features can be used.
+              </p>
+            )}
+            <div className="rounded-md border bg-muted/40 p-3 space-y-2">
+              <p className="text-xs font-medium">Common endpoints</p>
+              {OPEN_MODEL_HINTS.map((hint) => (
+                <button
+                  key={hint.url}
+                  type="button"
+                  className="block w-full text-left text-xs hover:underline"
+                  onClick={() => patch({ base_url: hint.url, model_id: hint.models })}
+                >
+                  <span className="font-medium">{hint.label}</span>
+                  <span className="text-muted-foreground"> — {hint.url}</span>
+                </button>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                Measure a candidate on your own documents before trusting it. Published
+                document-parsing benchmarks are printed text, not handwriting.
+              </p>
+            </div>
+          </div>
+        </SettingsSection>
+      )}
+
       {/* Model */}
       <SettingsSection
         title="Model"
@@ -172,6 +247,22 @@ export default function SettingsAiPage() {
           <p className="text-sm text-muted-foreground py-2">
             Enable a provider to choose a model.
           </p>
+        ) : isOpenCompatible ? (
+          // Free text, not a picker: the open-weight catalogue turns over monthly
+          // and a hard-coded list would be stale before it shipped.
+          <div className="space-y-2">
+            <Input
+              value={form.model_id}
+              onChange={(e) => patch({ model_id: e.target.value })}
+              placeholder="Qwen/Qwen2.5-VL-72B-Instruct"
+              spellCheck={false}
+              aria-label="Model id"
+            />
+            <p className="text-xs text-muted-foreground">
+              Exactly as the provider names it. Test the connection below to confirm it
+              resolves.
+            </p>
+          </div>
         ) : (
           <Select value={form.model_id} onValueChange={(v) => patch({ model_id: v })}>
             <SelectTrigger className="w-full">
@@ -200,7 +291,9 @@ export default function SettingsAiPage() {
           <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
             <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <code className="text-xs text-muted-foreground break-all">
-              supabase secrets set ANTHROPIC_API_KEY=…
+              {isOpenCompatible
+                ? 'supabase secrets set OPENAI_COMPATIBLE_API_KEY=…'
+                : 'supabase secrets set ANTHROPIC_API_KEY=…'}
             </code>
           </div>
 
@@ -208,7 +301,11 @@ export default function SettingsAiPage() {
             variant="outline"
             size="sm"
             onClick={handleTestConnection}
-            disabled={aiDisabled || probe.status === 'testing'}
+            disabled={
+              aiDisabled ||
+              probe.status === 'testing' ||
+              (isOpenCompatible && !form.base_url.trim())
+            }
           >
             {probe.status === 'testing' ? (
               <>
@@ -279,8 +376,11 @@ export default function SettingsAiPage() {
       >
         <div className="space-y-4">
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Maximum photos per analysis</Label>
+            <Label htmlFor="ai-max-images" className="text-xs text-muted-foreground">
+              Maximum photos per analysis
+            </Label>
             <Input
+              id="ai-max-images"
               type="number"
               min={1}
               max={4}
@@ -297,8 +397,11 @@ export default function SettingsAiPage() {
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">Confidence threshold</Label>
+            <Label htmlFor="ai-confidence-threshold" className="text-xs text-muted-foreground">
+              Confidence threshold
+            </Label>
             <Input
+              id="ai-confidence-threshold"
               type="number"
               step="0.05"
               min={0}
@@ -343,9 +446,10 @@ const FALLBACK_MESSAGES: Record<string, string> = {
   provider_not_configured:
     'No ANTHROPIC_API_KEY is set for this project. Set it with the command above, then test again.',
   provider_auth_failed:
-    'The configured ANTHROPIC_API_KEY was rejected by the provider. Check that it is valid and active.',
+    'The configured API key was rejected by the provider. Check that the secret is set, valid and active.',
   rate_limited: 'The provider is rate limited right now. Wait a moment and test again.',
-  unknown_model: 'The selected model was not recognised by the provider. Pick a different one.',
+  unknown_model:
+    'The provider did not recognise the model id. Check it against the provider model list — ids are case-sensitive.',
 };
 
 /**

@@ -95,7 +95,7 @@ export function FacilityMapDetailPanel({
             {facility.warehouse_code}
           </p>
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose} className="shrink-0">
+        <Button aria-label="Close" variant="ghost" size="icon" onClick={onClose} className="shrink-0">
           <X className="h-4 w-4" />
         </Button>
       </div>

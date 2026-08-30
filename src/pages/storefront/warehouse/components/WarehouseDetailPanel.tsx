@@ -143,7 +143,7 @@ export function WarehouseDetailPanel({ warehouse, onClose, onEdit, onSelectWareh
               )}
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} className="flex-shrink-0">
+          <Button aria-label="Close" variant="ghost" size="icon" onClick={onClose} className="flex-shrink-0">
             <X className="h-4 w-4" />
           </Button>
         </div>

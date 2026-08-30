@@ -119,7 +119,7 @@ export function EntityDetailPanel({ entityId, entityType, entityData, onClose }:
           <Icon className={`h-4 w-4 ${color}`} />
           <h3 className="font-semibold text-sm">{label} Details</h3>
         </div>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
+        <Button aria-label="Close" variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
           <X className="h-4 w-4" />
         </Button>
       </div>

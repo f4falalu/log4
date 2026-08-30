@@ -115,7 +115,9 @@ function toVehicleCapacity(v: VehicleWithRelations): VehicleCapacity | null {
   const tieredConfig = (v.tiered_config as any) ?? null;
   if (!tieredConfig?.tiers?.length) return null;
   return {
-    vehicle_id: (v as any).vehicle_id || v.id,
+    // vehicles.vehicle_id was a vestigial VLMS handle, null on every row and now
+    // dropped; this always resolved to v.id anyway.
+    vehicle_id: v.id,
     license_plate: v.license_plate ?? undefined,
     capacity_kg: v.capacity_kg ?? 0,
     capacity_m3: v.capacity_m3 ?? 0,
@@ -157,9 +159,10 @@ function LoadPlanDialog({ open, onClose, batch, facilityMap, workspaceId }: Load
 
   const vehicleCapacity = useMemo<VehicleCapacity | null>(() => {
     if (!selectedVehicle) return null;
-    // Only use this vehicle if it matches the batch's vehicle
-    if (selectedVehicle.id !== batch.vehicle_id &&
-        (selectedVehicle as any).vehicle_id !== batch.vehicle_id) return null;
+    // Only use this vehicle if it matches the batch's vehicle.
+    // delivery_batches.vehicle_id is a uuid FK to vehicles(id); the second arm
+    // compared against the dropped vestigial column and never matched.
+    if (selectedVehicle.id !== batch.vehicle_id) return null;
     return toVehicleCapacity(selectedVehicle);
   }, [selectedVehicle, batch.vehicle_id]);
 
@@ -362,7 +365,7 @@ export function SchedulePreviewPanel({
       {/* Header */}
       <div className="flex items-center justify-between border-b p-4">
         <h2 className="font-semibold text-gray-900">Batch Details</h2>
-        <Button variant="ghost" size="icon" onClick={onClose}>
+        <Button aria-label="Close" variant="ghost" size="icon" onClick={onClose}>
           <X className="h-4 w-4" />
         </Button>
       </div>

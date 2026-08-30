@@ -20,7 +20,9 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // scripts/ is included so the OCR bake-off scorer is covered: it decides
+    // which vision model we ship, and it is pure enough to test.
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['node_modules/**', 'dist/**', 'e2e/**'],
   },
 });

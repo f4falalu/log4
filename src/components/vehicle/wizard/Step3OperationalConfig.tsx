@@ -23,8 +23,8 @@ export function Step3OperationalConfig() {
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label>Average Speed (km/h)</Label>
-          <Input 
+          <Label htmlFor="average-speed">Average Speed (km/h)</Label>
+          <Input id="average-speed" 
             type="number"
             value={draft.avg_speed || 50}
             onChange={(e) => updateDraft({ avg_speed: parseFloat(e.target.value) || 50 })}
@@ -32,8 +32,8 @@ export function Step3OperationalConfig() {
           />
         </div>
         <div>
-          <Label>Fuel Efficiency (km/L)</Label>
-          <Input 
+          <Label htmlFor="fuel-efficiency">Fuel Efficiency (km/L)</Label>
+          <Input id="fuel-efficiency" 
             type="number"
             value={draft.fuel_efficiency || 12}
             onChange={(e) => updateDraft({ fuel_efficiency: parseFloat(e.target.value) || 12 })}
@@ -45,8 +45,8 @@ export function Step3OperationalConfig() {
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label>Max Daily Distance (km)</Label>
-          <Input 
+          <Label htmlFor="max-daily-distance">Max Daily Distance (km)</Label>
+          <Input id="max-daily-distance" 
             type="number"
             value={draft.max_daily_distance || 400}
             onChange={(e) => updateDraft({ max_daily_distance: parseInt(e.target.value) || 400 })}
@@ -54,8 +54,8 @@ export function Step3OperationalConfig() {
           />
         </div>
         <div>
-          <Label>Maintenance Frequency (km)</Label>
-          <Input 
+          <Label htmlFor="maintenance-frequency">Maintenance Frequency (km)</Label>
+          <Input id="maintenance-frequency" 
             type="number"
             value={draft.maintenance_frequency_km || 10000}
             onChange={(e) => updateDraft({ maintenance_frequency_km: parseInt(e.target.value) || 10000 })}

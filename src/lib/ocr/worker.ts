@@ -11,6 +11,7 @@
 
 import type { Worker as TesseractWorker } from 'tesseract.js';
 import type { PositionedRun } from '@/lib/doc-extract/types';
+import { preprocessForOcr } from './preprocess';
 
 /** Page segmentation mode, named by intent rather than by Tesseract's numbers. */
 export type OcrPageMode =
@@ -72,17 +73,44 @@ export function preloadOCRWorker(): void {
   });
 }
 
+export interface OcrOptions {
+  /**
+   * Resample, grayscale and binarise before recognition.
+   *
+   * DEFAULT FALSE, deliberately. Preprocessing helps a phone photo a great deal,
+   * but it changes what the recogniser sees — and a parser written against
+   * untreated output can break when it changes. That is exactly what happened
+   * when this was applied unconditionally: parseInvoiceText, which is anchored on
+   * a specific printed-invoice layout, started receiving different text for a
+   * document class it had previously handled.
+   *
+   * So callers opt in. A caller that owns its own parsing of the result (the
+   * geometric grid path) turns it on; a caller feeding a layout-specific parser
+   * that already worked leaves it off.
+   */
+  preprocess?: boolean;
+}
+
+/** Best-effort preprocessing — preprocessForOcr returns the original on failure. */
+async function prepare(file: File | Blob, options: OcrOptions): Promise<File | Blob> {
+  if (!options.preprocess) return file;
+  const { blob } = await preprocessForOcr(file);
+  return blob;
+}
+
 /** OCR an image to plain text. */
 export async function ocrImage(
   file: File | Blob,
   onProgress: (pct: number) => void,
   mode: OcrPageMode = 'single_block',
+  options: OcrOptions = {},
 ): Promise<string> {
   activeProgressCb = onProgress;
   try {
+    const prepared = await prepare(file, options);
     const worker = await getWorker();
     await applyPageMode(worker, mode);
-    const result = await worker.recognize(file);
+    const result = await worker.recognize(prepared);
     return result.data.text;
   } finally {
     activeProgressCb = null;
@@ -100,15 +128,17 @@ export async function ocrImageRuns(
   file: File | Blob,
   onProgress: (pct: number) => void,
   mode: OcrPageMode = 'auto',
+  options: OcrOptions = {},
 ): Promise<{ text: string; runs: PositionedRun[] }> {
   activeProgressCb = onProgress;
   try {
+    const prepared = await prepare(file, options);
     const worker = await getWorker();
     await applyPageMode(worker, mode);
 
     // In tesseract.js >= 6 the block/paragraph/line/word tree is only populated
     // when explicitly requested; without `blocks: true` data.blocks is null.
-    const result = await worker.recognize(file, {}, { blocks: true, text: true });
+    const result = await worker.recognize(prepared, {}, { blocks: true, text: true });
     const text = result.data.text ?? '';
     const runs: PositionedRun[] = [];
 
@@ -128,6 +158,11 @@ export async function ocrImageRuns(
                 endX: x1,
                 y: (y0 + y1) / 2,
                 h: Math.max(1, y1 - y0),
+                // Tesseract reports 0..100 per word. Carried through rather than
+                // discarded: on an unreadable page it is the cheapest and most
+                // direct evidence that the text should not be trusted, and it
+                // costs nothing to keep. See lib/ocr/legibility.ts.
+                confidence: typeof word?.confidence === 'number' ? word.confidence : undefined,
               });
             }
           }

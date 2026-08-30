@@ -91,7 +91,8 @@ export function DocumentDropzone({
       )}
 
       <p className="mt-2 text-xs text-muted-foreground">
-        {hint ?? 'Excel (.xlsx), CSV, PDF, Word (.docx) or a photo. Multiple files and multi-sheet workbooks are supported.'}
+        {hint ??
+          'PDF, photo (PNG/JPG), Word (.docx), Excel (.xlsx/.xls) or CSV. Multiple files, multi-page PDFs and multi-sheet workbooks are all supported.'}
       </p>
     </div>
   );

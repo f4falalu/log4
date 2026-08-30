@@ -8,7 +8,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Check, ShieldAlert, SkipForward, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Check, PackagePlus, ShieldAlert, SkipForward, Undo2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -39,6 +39,12 @@ interface CatalogMatchTableProps {
   onSwitchProgram?: (item: Item) => void;
   allowFreeText: boolean;
   onAllowFreeTextChange: (allow: boolean) => void;
+  /**
+   * Open the new-item form for a row that matched nothing, seeded from the
+   * document line. Omit to hide the action — the invoice flow, which does not
+   * require catalog identity on its lines, has no use for it.
+   */
+  onAddToCatalog?: (row: MatchedRow) => void;
 }
 
 export function CatalogMatchTable({
@@ -55,6 +61,7 @@ export function CatalogMatchTable({
   onSwitchProgram,
   allowFreeText,
   onAllowFreeTextChange,
+  onAddToCatalog,
 }: CatalogMatchTableProps) {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [overrideText, setOverrideText] = useState<Record<string, string>>({});
@@ -283,6 +290,22 @@ export function CatalogMatchTable({
                           className="h-8 text-xs"
                           disabled={isSkipped}
                         />
+                        {onAddToCatalog && (
+                          // The third option for an unmatched row. Previously
+                          // there were only two — find something else, or skip —
+                          // so a genuinely new product could not be imported
+                          // without leaving the wizard.
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 gap-1 px-2 text-xs"
+                            onClick={() => onAddToCatalog(row)}
+                            disabled={isSkipped}
+                          >
+                            <PackagePlus className="h-3 w-3" />
+                            Add to catalog
+                          </Button>
+                        )}
                       </div>
                     )}
                   </TableCell>

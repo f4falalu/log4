@@ -34,6 +34,7 @@ const STRATEGY_LABEL: Record<string, string> = {
   'docx-delimited': 'spacing only',
   'ocr-gutters': 'OCR, columns detected',
   'ocr-whitespace': 'OCR, spacing only',
+  'list-lines': 'read as a written list',
   ai: 'AI',
 };
 

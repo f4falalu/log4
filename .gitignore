@@ -57,3 +57,15 @@ dump_*.txt
 .agents/
 .claude/
 skills-lock.json
+
+# OCR bake-off: ground truth is committed, page images are NOT.
+# These are real health-facility documents carrying facility names and officer
+# signatures. models.json holds endpoint choices and is local to each machine.
+scripts/ocr-bench/fixtures/**/page.*
+scripts/ocr-bench/models.json
+scripts/ocr-bench/results/
+
+# Playwright auth state
+e2e/.auth/
+test-results/
+playwright-report/

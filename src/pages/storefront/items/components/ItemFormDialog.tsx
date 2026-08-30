@@ -47,13 +47,45 @@ const itemSchema = z.object({
 
 type ItemFormValues = z.infer<typeof itemSchema>;
 
+/**
+ * Fields an importer can seed when a document line has no catalog entry yet.
+ *
+ * Only what a requisition or invoice row can actually supply. Everything else —
+ * product code, category, pack size — the operator still fills in, because a
+ * document line does not know them and guessing would put wrong data in the
+ * catalog permanently.
+ */
+export interface ItemPrefill {
+  item_name?: string;
+  unit_pack?: string;
+  /** Free text; the form matches it against ITEM_CATEGORIES where it can. */
+  category?: string;
+  unit_price?: number;
+  batch_number?: string;
+  expiry_date?: string;
+}
+
 interface ItemFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item?: Item;
+  /**
+   * Seed values for a new item, used when the dialog is opened from a document
+   * import for a line that matched nothing in the catalog. Ignored when `item`
+   * is set, since that is an edit.
+   */
+  prefill?: ItemPrefill;
+  /** Called with the created item, so an importer can match the row to it. */
+  onCreated?: (item: Item) => void;
 }
 
-export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps) {
+export function ItemFormDialog({
+  open,
+  onOpenChange,
+  item,
+  prefill,
+  onCreated,
+}: ItemFormDialogProps) {
   const createItem = useCreateItem();
   const updateItem = useUpdateItem();
   const isEditing = !!item;
@@ -110,27 +142,34 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
       form.reset(formValues);
       setSelectedCategory(item.category || defaultCategory);
     } else {
+      // A prefilled category only counts if it is one we actually offer —
+      // otherwise the select would hold a value the user cannot re-pick.
+      const prefilledCategory = prefill?.category
+        ? ITEM_CATEGORIES.find((c) => c.toLowerCase() === prefill.category!.toLowerCase())
+        : undefined;
+      const category = prefilledCategory ?? defaultCategory;
+
       const formValues = {
         product_code: '',
-        item_name: '',
-        unit_pack: '',
-        category: defaultCategory,
+        item_name: prefill?.item_name ?? '',
+        unit_pack: prefill?.unit_pack ?? '',
+        category,
         weight_kg: undefined,
         volume_m3: undefined,
         programs: [],
-        batch_number: '',
-        expiry_date: '',
+        batch_number: prefill?.batch_number ?? '',
+        expiry_date: prefill?.expiry_date ?? '',
         initial_quantity: undefined,
-        purchase_price: undefined,
+        purchase_price: prefill?.unit_price,
         // Legacy fields
         serial_number: '',
         description: '',
         storage_location: '',
       };
       form.reset(formValues);
-      setSelectedCategory(defaultCategory);
+      setSelectedCategory(category);
     }
-  }, [item, form]);
+  }, [item, form, prefill]);
 
   const onSubmit = async (values: ItemFormValues) => {
     // Map to existing ItemFormData for now
@@ -156,7 +195,10 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
       if (isEditing && item) {
         await updateItem.mutateAsync({ id: item.id, data: formData });
       } else {
-        await createItem.mutateAsync(formData);
+        // useCreateItem returns the created row and invalidates ['items'], so an
+        // importer can hand it straight back to the row that had no match.
+        const created = await createItem.mutateAsync(formData);
+        onCreated?.(created);
       }
       onOpenChange(false);
     } catch (error) {

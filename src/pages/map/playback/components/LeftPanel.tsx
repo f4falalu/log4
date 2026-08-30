@@ -36,6 +36,8 @@ export function LeftPanel({ className }: LeftPanelProps) {
       <Button
         variant="ghost"
         size="icon"
+        aria-label={isCollapsed ? 'Expand panel' : 'Collapse panel'}
+        aria-expanded={!isCollapsed}
         className="absolute -right-3 top-4 z-10 h-6 w-6 rounded-full border bg-background shadow-sm"
         onClick={() => setIsCollapsed(!isCollapsed)}
       >

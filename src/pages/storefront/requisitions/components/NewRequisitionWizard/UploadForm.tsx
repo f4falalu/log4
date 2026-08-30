@@ -513,7 +513,7 @@ export function UploadForm({ onClose, onSuccess }: UploadFormProps) {
                                   <Button size="sm" className="h-7 px-2 text-xs" onClick={saveEdit}>
                                     Save
                                   </Button>
-                                  <Button
+                                  <Button aria-label="Close"
                                     size="icon"
                                     variant="ghost"
                                     className="h-7 w-7"

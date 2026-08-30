@@ -263,7 +263,7 @@ export function PlaybackDock({ className }: PlaybackDockProps) {
           </Button>
 
           {/* Play/Pause (main button) */}
-          <Button
+          <Button aria-label="Play or pause"
             variant="default"
             size="icon"
             onClick={togglePlayPause}

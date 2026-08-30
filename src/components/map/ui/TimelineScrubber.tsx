@@ -72,7 +72,7 @@ export function TimelineScrubber({
     <div className="flex items-center gap-4 px-6 py-3 bg-muted/30 rounded-lg border border-border">
       {/* Playback Controls */}
       <div className="flex gap-1">
-        <Button 
+        <Button aria-label="Skip back" 
           size="icon" 
           variant="ghost"
           onClick={handleSkipBack}
@@ -82,7 +82,7 @@ export function TimelineScrubber({
           <SkipBack className="h-4 w-4" />
         </Button>
         
-        <Button 
+        <Button aria-label="Play or pause" 
           size="icon" 
           variant={isPlaying ? 'default' : 'ghost'}
           onClick={handlePlay}
