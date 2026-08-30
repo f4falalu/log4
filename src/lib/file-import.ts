@@ -77,7 +77,8 @@ const COLUMN_MAPPINGS: Record<string, string[]> = {
   'state': ['state', 'state name', 'state_name', 'province'],
   'ip_name': ['ip_name', 'ip name', 'implementing partner', 'partner', 'ip', 'implementing_partner', 'partner_name'],
   'funding_source': ['funding_source', 'funding source', 'funder', 'funding', 'funding_agency', 'donor'],
-  'programme': ['programme', 'program', 'programme name', 'program_name', 'programme_name'],
+  // 'programme' stays an accepted input alias so existing spreadsheets import.
+  'program': ['program', 'programme', 'program name', 'program_name', 'programme_name'],
   'pcr_service': ['pcr_service', 'pcr service', 'pcr', 'pcr_test', 'pcr test'],
   'cd4_service': ['cd4_service', 'cd4 service', 'cd4', 'cd4_test', 'cd4 test'],
   'type_of_service': ['type_of_service', 'type of service', 'service type', 'service_type', 'typeofservice'],
