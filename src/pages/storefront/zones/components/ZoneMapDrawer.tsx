@@ -514,7 +514,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
               {/* Pan */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Pan"
                     type="button"
                     variant={activeMode === 'pan' ? 'secondary' : 'ghost'}
                     size="icon"
@@ -530,7 +530,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
               {/* Freehand draw */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Edit"
                     type="button"
                     variant={activeMode === 'freehand' ? 'default' : 'ghost'}
                     size="icon"
@@ -546,7 +546,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
               {/* Polygon draw */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Draw polygon"
                     type="button"
                     variant={activeMode === 'polygon' ? 'default' : 'ghost'}
                     size="icon"
@@ -564,7 +564,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
               {/* Focus / Lock */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Lock to location"
                     type="button"
                     variant={isLocked ? 'default' : 'ghost'}
                     size="icon"
@@ -583,7 +583,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
               {/* Reset view */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Reset"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -601,7 +601,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
               {/* Zoom controls */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Add"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -616,7 +616,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Remove"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -635,7 +635,7 @@ export function ZoneMapDrawer({ onGeometryChange }: ZoneMapDrawerProps) {
                   <Separator className="my-1 w-5" />
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
+                      <Button aria-label="Delete"
                         type="button"
                         variant="ghost"
                         size="icon"

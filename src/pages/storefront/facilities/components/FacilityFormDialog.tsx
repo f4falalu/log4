@@ -46,7 +46,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { DEFAULT_COUNTRY_ID } from '@/lib/constants';
 import { useFundingSources } from '@/hooks/useFundingSources';
 import { useImplementingPartners } from '@/hooks/useImplementingPartners';
-import { useProgrammeCategories } from '@/hooks/useProgrammeCategories';
+import { usePrograms } from '@/hooks/usePrograms';
 
 interface FacilityFormDialogProps {
   facility?: Facility;
@@ -73,7 +73,11 @@ export function FacilityFormDialog({
   const { data: zones = [], isLoading: loadingZones } = useOperationalZones();
   const { data: fundingSources = [] } = useFundingSources();
   const { data: implementingPartners = [] } = useImplementingPartners();
-  const { data: programmeCategories = [] } = useProgrammeCategories();
+  // Named programOptions, not programs: the form already has a 'programs'
+  // field holding the facility's own selections, and the two collide.
+  const { data: programsData } = usePrograms({ status: 'active', skipMetrics: true });
+  // skipMetrics makes usePrograms return { programs }, not a bare array.
+  const programOptions = programsData?.programs || [];
 
   // New admin_units model - cascading State → LGA selection
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
@@ -93,7 +97,7 @@ export function FacilityFormDialog({
       cd4_service: false,
       ip_names: [],
       funding_sources: [],
-      programmes: [],
+      programs: [],
     },
   });
 
@@ -159,10 +163,10 @@ export function FacilityFormDialog({
         state: facility.state,
         ip_name: facility.ip_name,
         funding_source: facility.funding_source,
-        programme: facility.programme,
+        program: facility.program,
         ip_names: facility.ip_names ?? [],
         funding_sources: facility.funding_sources ?? [],
-        programmes: facility.programmes ?? [],
+        programs: facility.programs ?? [],
         pcr_service: facility.pcr_service,
         cd4_service: facility.cd4_service,
         type_of_service: facility.type_of_service,
@@ -582,18 +586,18 @@ export function FacilityFormDialog({
                       )}
                     />
 
-                    {/* Programme — multi-select */}
+                    {/* Program — multi-select */}
                     <FormField
                       control={form.control}
-                      name="programmes"
+                      name="programs"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Programme</FormLabel>
+                          <FormLabel>Program</FormLabel>
                           <MultiSelect
-                            options={programmeCategories.filter((pc) => pc.name).map((pc) => ({ value: pc.name, label: pc.name }))}
+                            options={programOptions.filter((p) => p.name).map((p) => ({ value: p.name, label: p.name }))}
                             selected={field.value ?? []}
                             onChange={field.onChange}
-                            placeholder="Select programmes"
+                            placeholder="Select programs"
                           />
                           <FormMessage />
                         </FormItem>

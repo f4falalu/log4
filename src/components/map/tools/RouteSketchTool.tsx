@@ -312,7 +312,7 @@ export function RouteSketchTool({ map, active, onClose }: RouteSketchToolProps) 
           <Route className="h-4 w-4 text-blue-600" />
           <h3 className="font-semibold text-sm">Route Sketch</h3>
         </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onClose}>
+        <Button aria-label="Close" variant="ghost" size="icon" className="h-6 w-6" onClick={onClose}>
           <X className="h-4 w-4" />
         </Button>
       </div>

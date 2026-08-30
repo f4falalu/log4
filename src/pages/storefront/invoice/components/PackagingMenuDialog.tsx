@@ -334,7 +334,7 @@ function CustomPackageRow({
           >
             <Plus className="h-3 w-3" />
           </Button>
-          <Button
+          <Button aria-label="Delete"
             type="button"
             variant="ghost"
             size="icon"

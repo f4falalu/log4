@@ -110,7 +110,8 @@ export function SecondarySidebar({
   onSearchChange,
   footer,
 }: SecondarySidebarProps) {
-  const { state } = useSidebar();
+  const { state, toggleSidebar } = useSidebar();
+  const collapsed = state === 'collapsed';
   const [searchValue, setSearchValue] = React.useState('');
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -140,17 +141,31 @@ export function SecondarySidebar({
       className="border-r border-sidebar-border/60"
     >
       <SidebarHeader>
-        <div className="flex items-center justify-between px-4 py-6">
-          <div className="flex flex-col gap-1 min-w-0 flex-1">
-            <span className="font-semibold text-base truncate group-data-[collapsible=icon]:hidden">
+        <div className="flex items-center justify-between gap-2 px-4 py-6 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:py-4">
+          <div className="flex flex-col gap-1 min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+            <span className="font-semibold text-base truncate">
               {title}
             </span>
             {subtitle && (
-              <span className="text-xs text-muted-foreground/80 truncate group-data-[collapsible=icon]:hidden">
+              <span className="text-xs text-muted-foreground/80 truncate">
                 {subtitle}
               </span>
             )}
           </div>
+          {/* Collapse / expand toggle — rotates to point the way it will move the rail. */}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+            aria-expanded={!collapsed}
+            title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft
+              className={cn('h-4 w-4 transition-transform duration-200', collapsed && 'rotate-180')}
+            />
+          </Button>
         </div>
 
         {/* Search Input */}

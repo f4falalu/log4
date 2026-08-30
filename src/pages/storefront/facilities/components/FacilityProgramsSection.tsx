@@ -38,15 +38,15 @@ export function FacilityProgramsSection({ facility }: FacilityProgramsSectionPro
   const { data: programsData, isLoading } = usePrograms();
   const allPrograms = programsData?.programs || [];
 
-  // Programs linked to this facility: programme name is in facility.programmes[]
+  // Programs linked to this facility: program name is in facility.programs[]
   const linkedPrograms = allPrograms.filter((p) =>
-    (facility.programmes ?? []).includes(p.name)
+    (facility.programs ?? []).includes(p.name)
   );
 
   const handleRemove = (program: Program) => {
-    const updated = (facility.programmes ?? []).filter((name) => name !== program.name);
+    const updated = (facility.programs ?? []).filter((name) => name !== program.name);
     updateFacility.mutate(
-      { id: facility.id, updates: { programmes: updated } },
+      { id: facility.id, updates: { programs: updated } },
       {
         onSuccess: () => toast.success(`Removed ${facility.name} from ${program.name}`),
       }
@@ -198,11 +198,11 @@ function LinkProgramToFacilityDialog({
 
     const selectedPrograms = (programsData?.programs || []).filter((p) => ids.includes(p.id));
     const namesToAdd = selectedPrograms.map((p) => p.name);
-    const current = facility.programmes ?? [];
+    const current = facility.programs ?? [];
     const updated = [...new Set([...current, ...namesToAdd])];
 
     try {
-      await updateFacility.mutateAsync({ id: facility.id, updates: { programmes: updated } });
+      await updateFacility.mutateAsync({ id: facility.id, updates: { programs: updated } });
       toast.success(`Linked ${ids.length} program(s) to ${facility.name}`);
       setSelected(new Set());
       onOpenChange(false);

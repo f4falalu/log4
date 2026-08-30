@@ -170,7 +170,7 @@ export function PlaybackCalendar({ onDateSelect, selectedDate }: PlaybackCalenda
 
       {/* Month navigation */}
       <div className="flex items-center justify-between">
-        <Button
+        <Button aria-label="Previous"
           variant="ghost"
           size="icon"
           onClick={handlePrevMonth}
@@ -179,7 +179,7 @@ export function PlaybackCalendar({ onDateSelect, selectedDate }: PlaybackCalenda
           <ChevronLeft className="h-4 w-4" />
         </Button>
         <span className="text-sm font-medium">{monthName}</span>
-        <Button
+        <Button aria-label="Next"
           variant="ghost"
           size="icon"
           onClick={handleNextMonth}

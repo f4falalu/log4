@@ -1033,6 +1033,7 @@ export default function SettingsGeneralPage() {
               showSeparator={false}
             >
               <Switch
+                aria-label="Auto-assign driver"
                 checked={settings.auto_assign_driver ?? false}
                 onCheckedChange={(v) => updateSettings('auto_assign_driver', v)}
               />
@@ -1060,7 +1061,10 @@ export default function SettingsGeneralPage() {
                       key={program.id}
                       className="flex items-center gap-2 cursor-pointer"
                     >
+                      {/* Radix Checkbox renders a <button>, which a wrapping
+                          <label> cannot name implicitly. */}
                       <Checkbox
+                        aria-label={program.name}
                         checked={(settings.active_program_ids || []).includes(program.id)}
                         onCheckedChange={() => toggleProgram(program.id)}
                       />
@@ -1111,6 +1115,7 @@ export default function SettingsGeneralPage() {
                     className="flex items-center gap-1.5 cursor-pointer"
                   >
                     <Checkbox
+                      aria-label={day.label}
                       checked={(settings.working_days || ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']).includes(day.value)}
                       onCheckedChange={() => toggleWorkingDay(day.value)}
                     />
@@ -1126,6 +1131,7 @@ export default function SettingsGeneralPage() {
             >
               <Input
                 type="time"
+                aria-label="Dispatch cutoff time"
                 value={settings.dispatch_cutoff || ''}
                 onChange={(e) => updateSettings('dispatch_cutoff', e.target.value)}
                 className="w-40"
@@ -1139,6 +1145,7 @@ export default function SettingsGeneralPage() {
               <div className="flex items-center gap-2">
                 <Input
                   type="number"
+                  aria-label="Delivery SLA in hours"
                   min={1}
                   max={168}
                   value={settings.sla_hours ?? ''}
@@ -1164,6 +1171,7 @@ export default function SettingsGeneralPage() {
               <div className="flex items-center gap-2">
                 <Input
                   type="number"
+                  aria-label="Waiting time SLA in minutes"
                   min={1}
                   max={240}
                   value={settings.waiting_time_sla_minutes ?? ''}
@@ -1192,6 +1200,7 @@ export default function SettingsGeneralPage() {
                   <span className="text-sm text-muted-foreground">Start</span>
                   <Input
                     type="time"
+                    aria-label="Working hours start"
                     value={settings.working_hours_start || ''}
                     onChange={(e) => updateSettings('working_hours_start', e.target.value || undefined)}
                     className="w-32"
@@ -1202,6 +1211,7 @@ export default function SettingsGeneralPage() {
                   <span className="text-sm text-muted-foreground">End</span>
                   <Input
                     type="time"
+                    aria-label="Working hours end"
                     value={settings.working_hours_end || ''}
                     onChange={(e) => updateSettings('working_hours_end', e.target.value || undefined)}
                     className="w-32"

@@ -614,7 +614,7 @@ export default function AnalyticsDashboard() {
   });
 
   const filteredProgramPerf = programPerf?.filter(program => {
-    if (selectedPrograms.length > 0 && !selectedPrograms.includes(program.programme)) return false;
+    if (selectedPrograms.length > 0 && !selectedPrograms.includes(program.program)) return false;
     return true;
   });
 
@@ -629,7 +629,7 @@ export default function AnalyticsDashboard() {
   });
 
   const filteredCostByProg = costByProg?.filter(program => {
-    if (selectedPrograms.length > 0 && !selectedPrograms.includes(program.programme)) return false;
+    if (selectedPrograms.length > 0 && !selectedPrograms.includes(program.program)) return false;
     return true;
   });
 
@@ -1608,7 +1608,7 @@ export default function AnalyticsDashboard() {
                         <PieChart>
                           <Pie
                             data={filteredProgramPerf.map((p, idx) => ({
-                              name: p.programme,
+                              name: p.program,
                               value: p.total_deliveries,
                               fill: `hsl(var(--chart-${(idx % 4) + 1}))`,
                             }))}
@@ -1662,7 +1662,7 @@ export default function AnalyticsDashboard() {
                       >
                         <BarChart
                           data={filteredProgramPerf.map(p => ({
-                            name: p.programme,
+                            name: p.program,
                             rate: p.on_time_rate_pct || 0,
                           }))}
                           margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
@@ -1705,8 +1705,8 @@ export default function AnalyticsDashboard() {
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
                   {filteredProgramPerf?.map((program) => (
-                    <div key={program.programme} className="p-4 border rounded-lg hover:bg-muted/30 transition-colors">
-                      <div className="font-semibold text-lg mb-3">{program.programme}</div>
+                    <div key={program.program} className="p-4 border rounded-lg hover:bg-muted/30 transition-colors">
+                      <div className="font-semibold text-lg mb-3">{program.program}</div>
                       <div className="grid grid-cols-2 gap-3 text-sm">
                         <div>
                           <div className="text-muted-foreground">Deliveries</div>
@@ -1889,12 +1889,12 @@ export default function AnalyticsDashboard() {
                             {facilityCov[0].facilities_served} / {facilityCov[0].total_facilities} facilities
                           </div>
                         </div>
-                        {facilityCov[0].programme && (
+                        {facilityCov[0].program && (
                           <div className="space-y-2">
                             {facilityCov.map((prog, idx) => (
-                              prog.programme && (
+                              prog.program && (
                                 <div key={idx} className="flex items-center justify-between p-2 border rounded hover:bg-muted/30 transition-colors">
-                                  <span className="text-sm font-medium">{prog.programme}</span>
+                                  <span className="text-sm font-medium">{prog.program}</span>
                                   <span className={cn(
                                     "text-sm font-semibold",
                                     (prog.program_coverage_pct ?? 0) >= 80 ? "text-green-600" :
@@ -1947,7 +1947,7 @@ export default function AnalyticsDashboard() {
                       >
                         <BarChart
                           data={filteredCostByProg.map(p => ({
-                            name: p.programme,
+                            name: p.program,
                             cost: p.total_cost || 0,
                           }))}
                           margin={{ top: 20, right: 30, left: 60, bottom: 60 }}
@@ -1972,9 +1972,9 @@ export default function AnalyticsDashboard() {
                   {/* Cost Details */}
                   <div className="space-y-3">
                     {filteredCostByProg?.map((program) => (
-                      <div key={program.programme} className="p-4 border rounded-lg hover:bg-muted/30 transition-colors">
+                      <div key={program.program} className="p-4 border rounded-lg hover:bg-muted/30 transition-colors">
                         <div className="flex items-center justify-between mb-3">
-                          <div className="font-semibold text-lg">{program.programme}</div>
+                          <div className="font-semibold text-lg">{program.program}</div>
                           <div className="text-right">
                             <div className="text-xl font-bold">${program.total_cost?.toLocaleString() ?? '0'}</div>
                             <div className="text-xs text-muted-foreground">{program.total_deliveries} deliveries</div>

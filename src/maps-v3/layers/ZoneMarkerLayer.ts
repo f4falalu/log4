@@ -13,6 +13,7 @@ import maplibregl from 'maplibre-gl';
 import { BaseLayer } from './BaseLayer';
 import type { MapFeatureCollection } from '@/types/live-map';
 import { tw, mapEntityColors } from '@/lib/colors';
+import { boldFont } from '@/lib/mapFonts';
 
 export interface ZoneMarkerProperties {
   id: string;
@@ -81,7 +82,7 @@ export class ZoneMarkerLayer extends BaseLayer<MapFeatureCollection<ZoneMarkerPr
       minzoom: 9,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Open Sans Bold'],
+        'text-font': boldFont(this.map),
         'text-size': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 14],
         'text-offset': [0, 2.5],
         'text-anchor': 'top',

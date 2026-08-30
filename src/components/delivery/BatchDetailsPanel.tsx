@@ -1,12 +1,15 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useEffect, useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { X, Truck, MapPin, Clock, Package, User, Phone, Calendar, CheckCircle2, Circle } from 'lucide-react';
+import { X, Truck, MapPin, Clock, Package, User, Phone, Calendar, CheckCircle2, Circle, Loader2 } from 'lucide-react';
 import { DeliveryBatch } from '@/types';
 import { useDrivers } from '@/hooks/useDrivers';
 import { useVehicles } from '@/hooks/useVehicles';
+import { useCommandCenterStore } from '@/stores/commandCenterStore';
+import { getBatchNextAction, PRIMARY_ACTION_META, useBatchActions } from '@/lib/batchActions';
 
 interface BatchDetailsPanelProps {
   batch: DeliveryBatch;
@@ -16,6 +19,18 @@ interface BatchDetailsPanelProps {
 const BatchDetailsPanel = ({ batch, onClose }: BatchDetailsPanelProps) => {
   const { data: drivers = [] } = useDrivers();
   const { data: vehicles = [] } = useVehicles();
+
+  // Controlled tabs so an "Assign Vehicle" action can deep-link to the Vehicle tab.
+  const inspectorTab = useCommandCenterStore((s) => s.inspectorTab);
+  const [tab, setTab] = useState(inspectorTab ?? 'order');
+  useEffect(() => {
+    if (inspectorTab) setTab(inspectorTab);
+  }, [inspectorTab]);
+
+  // State-aware primary action (Assign Vehicle / Dispatch / Track Live)
+  const { run, isDispatching } = useBatchActions();
+  const nextAction = getBatchNextAction(batch);
+  const actionMeta = nextAction !== 'none' ? PRIMARY_ACTION_META[nextAction] : null;
   
   const driver = batch.driverId ? drivers.find(d => d.id === batch.driverId) : null;
   const vehicle = batch.vehicleId ? vehicles.find(v => v.id === batch.vehicleId) : null;
@@ -53,17 +68,35 @@ const BatchDetailsPanel = ({ batch, onClose }: BatchDetailsPanelProps) => {
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
         <div className="flex-1">
           <CardTitle className="text-xl">{batch.name}</CardTitle>
-          <CardDescription className="flex items-center gap-2 mt-2">
+          {/* Badges render <div>, so this row must not be a <p> (CardDescription) — invalid DOM nesting. */}
+          <div className="flex items-center gap-2 mt-2">
             <Badge variant={getStatusColor(batch.status)}>{batch.status.toUpperCase()}</Badge>
             <Badge variant={getPriorityColor(batch.priority)}>{batch.priority.toUpperCase()}</Badge>
-          </CardDescription>
+          </div>
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close panel">
-          <X className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          {actionMeta && (
+            <Button
+              variant={actionMeta.variant}
+              size="sm"
+              onClick={() => run(nextAction, batch)}
+              disabled={nextAction === 'dispatch' && isDispatching}
+            >
+              {nextAction === 'dispatch' && isDispatching ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <actionMeta.Icon className="h-4 w-4" aria-hidden />
+              )}
+              {actionMeta.label}
+            </Button>
+          )}
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close panel">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="pt-0">
-        <Tabs defaultValue="order" className="w-full">
+        <Tabs value={tab} onValueChange={setTab} className="w-full">
           <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="order">Order</TabsTrigger>
             <TabsTrigger value="driver">Driver</TabsTrigger>

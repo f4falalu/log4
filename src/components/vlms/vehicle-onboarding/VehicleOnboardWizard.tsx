@@ -6,10 +6,12 @@
 import React, { useEffect } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { VehicleCategoryStep } from './VehicleCategoryStep';
+import { VehicleCopilotStep } from './VehicleCopilotStep';
 import { VehicleTypeConfigStep } from './VehicleTypeConfigStep';
 import { VehicleOnboardSummary } from './VehicleOnboardSummary';
 import { useVehicleOnboardState } from '@/hooks/useVehicleOnboardState';
-import { ONBOARDING_STEPS } from '@/types/vlms-onboarding';
+import { useOnboardingFilesStore } from '@/stores/vlms/onboardingFilesStore';
+import { stepsForFlow } from '@/types/vlms-onboarding';
 import * as LucideIcons from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -19,20 +21,30 @@ interface VehicleOnboardWizardProps {
 
 export function VehicleOnboardWizard({ onClose }: VehicleOnboardWizardProps = {}) {
   const currentStep = useVehicleOnboardState((state) => state.currentStep);
+  const flow = useVehicleOnboardState((state) => state.flow);
   const reset = useVehicleOnboardState((state) => state.reset);
+  const resetFiles = useOnboardingFilesStore((state) => state.reset);
 
-  // Reset wizard on mount
+  // Reset wizard on mount. Staged files are cleared too — the Co-Pilot step stages
+  // photos automatically, so a wizard abandoned mid-flow would otherwise leave them
+  // to attach themselves to whatever vehicle is created next.
   useEffect(() => {
     reset();
-  }, [reset]);
+    resetFiles();
+  }, [reset, resetFiles]);
 
-  const currentStepIndex = ONBOARDING_STEPS.findIndex((step) => step.id === currentStep);
-  const progressPercentage = ((currentStepIndex + 1) / ONBOARDING_STEPS.length) * 100;
+  // The Co-Pilot path collapses category + type selection into a single capture
+  // screen, so it gets a shorter progress strip than the manual path.
+  const steps = stepsForFlow(flow);
+  const currentStepIndex = steps.findIndex((step) => step.id === currentStep);
+  const progressPercentage = ((currentStepIndex + 1) / steps.length) * 100;
 
   const renderStepContent = () => {
     switch (currentStep) {
       case 'category':
         return <VehicleCategoryStep />;
+      case 'copilot':
+        return <VehicleCopilotStep />;
       case 'type':
       case 'capacity':
       case 'registration':
@@ -51,7 +63,7 @@ export function VehicleOnboardWizard({ onClose }: VehicleOnboardWizardProps = {}
         <Progress value={progressPercentage} className="h-1.5" />
 
         <div className="flex items-center gap-1.5">
-          {ONBOARDING_STEPS.map((step, index) => {
+          {steps.map((step, index) => {
             const Icon = LucideIcons[step.icon as keyof typeof LucideIcons] as React.ElementType;
             const isActive = step.id === currentStep;
             const isCompleted = index < currentStepIndex;

@@ -68,10 +68,10 @@ export function CalendarHeader({
         </Button>
 
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={handlePrevious}>
+          <Button aria-label="Previous" variant="ghost" size="icon" onClick={handlePrevious}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={handleNext}>
+          <Button aria-label="Next" variant="ghost" size="icon" onClick={handleNext}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>

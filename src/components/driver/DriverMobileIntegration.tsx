@@ -460,7 +460,7 @@ export function DriverMobileIntegration({ driverId, driverEmail }: DriverMobileI
                   <div className="text-4xl font-mono font-bold tracking-[0.5em] text-center select-all">
                     {generatedOTP}
                   </div>
-                  <Button
+                  <Button aria-label="Copy"
                     variant="outline"
                     size="icon"
                     onClick={handleCopy}

@@ -38,6 +38,12 @@ export type Permission =
   // Reports
   | 'reports.read'
   | 'reports.export'
+  // Digital Twin + Simulation
+  | 'digital_twin.read'
+  | 'simulation.read'
+  | 'simulation.create'
+  | 'simulation.run'
+  | 'simulation.archive'
   // Admin
   | 'admin.users'
   | 'admin.settings'

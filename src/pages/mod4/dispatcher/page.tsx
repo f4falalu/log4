@@ -19,6 +19,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { DispatcherMap, type DriverMarker } from '@/components/mod4/DispatcherMap';
+import { DispatcherNavPanel } from '@/components/mod4/DispatcherNavPanel';
+import { useMod4DispatcherMirror } from '@/hooks/useMod4DispatcherMirror';
 
 interface ActiveDriver {
   driver_id: string;
@@ -101,6 +103,10 @@ export default function DispatcherTrackingPage() {
     };
   }, []);
 
+  // Selected driver + mirror of their active navigation (route, stops, progress).
+  const selectedDriverData = drivers.find((d) => d.driver_id === selectedDriver) ?? null;
+  const { mirror } = useMod4DispatcherMirror(selectedDriverData?.current_batch_id);
+
   const handleRefresh = () => {
     setRefreshing(true);
     fetchActiveDrivers();
@@ -148,7 +154,7 @@ export default function DispatcherTrackingPage() {
               <Badge variant={isOnline ? 'default' : 'secondary'} className="text-xs">
                 {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
               </Badge>
-              <Button
+              <Button aria-label="Refresh"
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
@@ -232,22 +238,40 @@ export default function DispatcherTrackingPage() {
       {/* Map Area */}
       <div className="flex-1 relative">
         {drivers.length > 0 ? (
-          <DispatcherMap
-            drivers={drivers.map(d => ({
-              driver_id: d.driver_id,
-              driver_name: d.driver_name,
-              lat: d.current_lat || 0,
-              lng: d.current_lng || 0,
-              heading: d.heading || undefined,
-              speed_mps: d.speed_mps || undefined,
-              battery_level: d.battery_level || undefined,
-              vehicle_plate: d.vehicle_plate || undefined,
-              last_update: d.last_update || undefined,
-            }))}
-            selectedDriverId={selectedDriver}
-            onDriverClick={(driverId) => setSelectedDriver(driverId)}
-            height="h-full"
-          />
+          <>
+            <DispatcherMap
+              drivers={drivers.map(d => ({
+                driver_id: d.driver_id,
+                driver_name: d.driver_name,
+                lat: d.current_lat || 0,
+                lng: d.current_lng || 0,
+                heading: d.heading || undefined,
+                speed_mps: d.speed_mps || undefined,
+                battery_level: d.battery_level || undefined,
+                vehicle_plate: d.vehicle_plate || undefined,
+                last_update: d.last_update || undefined,
+              }))}
+              selectedDriverId={selectedDriver}
+              onDriverClick={(driverId) => setSelectedDriver(driverId)}
+              route={mirror?.routeCoords}
+              stops={mirror?.stops}
+              followDriverId={selectedDriver}
+              height="h-full"
+            />
+            {mirror && selectedDriverData && (
+              <DispatcherNavPanel
+                mirror={mirror}
+                driverName={selectedDriverData.driver_name}
+                driverPosition={
+                  selectedDriverData.current_lng != null && selectedDriverData.current_lat != null
+                    ? [selectedDriverData.current_lng, selectedDriverData.current_lat]
+                    : null
+                }
+                speedMps={selectedDriverData.speed_mps}
+                onClose={() => setSelectedDriver(null)}
+              />
+            )}
+          </>
         ) : (
           <div className="flex items-center justify-center h-full bg-muted/20">
             <Card className="max-w-md">

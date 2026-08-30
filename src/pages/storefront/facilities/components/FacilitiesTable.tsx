@@ -73,7 +73,7 @@ export function FacilitiesTable({
               <TableHead>Level of Care</TableHead>
             )}
             {visibleColumns.ip_name && <TableHead>IP Name</TableHead>}
-            {visibleColumns.programme && <TableHead>Programme</TableHead>}
+            {visibleColumns.program && <TableHead>Program</TableHead>}
             {visibleColumns.funding_source && (
               <TableHead>Funding Source</TableHead>
             )}
@@ -132,9 +132,9 @@ export function FacilitiesTable({
                   <BadgeList values={facility.ip_names?.length ? facility.ip_names : facility.ip_name ? [facility.ip_name] : []} variant="outline" />
                 </TableCell>
               )}
-              {visibleColumns.programme && (
+              {visibleColumns.program && (
                 <TableCell>
-                  <BadgeList values={facility.programmes?.length ? facility.programmes : facility.programme ? [facility.programme] : []} variant="secondary" />
+                  <BadgeList values={facility.programs?.length ? facility.programs : facility.program ? [facility.program] : []} variant="secondary" />
                 </TableCell>
               )}
               {visibleColumns.funding_source && (

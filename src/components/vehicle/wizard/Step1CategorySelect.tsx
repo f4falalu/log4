@@ -6,20 +6,30 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { VehicleCategory } from '@/types/vlms-onboarding';
 
 export function Step1CategorySelect() {
   const { draft, updateDraft, setStep, canProceed } = useVehicleWizard();
   const { data: categories, isLoading } = useVehicleCategories();
 
-  const handleCategorySelect = (category: any) => {
+  const handleCategorySelect = (category: VehicleCategory) => {
+    // The category row exposes `default_tier_config` with entries shaped
+    // { tier_name, tier_order, weight_pct, volume_pct }, whereas the wizard draft
+    // stores { name, ratio, capacity_kg } — hence the mapping below. There is no
+    // capacity column on the category, so capacity stays 0 here and step 2
+    // collects it; the ratios are what carry over.
+    const tierConfig = category.default_tier_config ?? [];
+    const capacity = 0;
+
     updateDraft({
       category_id: category.id,
-      capacity: category.default_capacity_kg,
-      max_weight: category.default_capacity_kg,
-      tiers: category.default_tiers.map((t: any) => ({
-        ...t,
-        capacity_kg: (category.default_capacity_kg * t.ratio) / 100
-      }))
+      capacity,
+      max_weight: capacity,
+      tiers: tierConfig.map((t) => ({
+        name: t.tier_name,
+        ratio: t.weight_pct ?? 0,
+        capacity_kg: (capacity * (t.weight_pct ?? 0)) / 100,
+      })),
     });
   };
 
@@ -93,16 +103,16 @@ export function Step1CategorySelect() {
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label>Model</Label>
-          <Input 
+          <Label htmlFor="model">Model</Label>
+          <Input id="model" 
             value={draft.model} 
             onChange={(e) => updateDraft({ model: e.target.value })}
             placeholder="e.g., Toyota HUAC, Isuzu NPR"
           />
         </div>
         <div>
-          <Label>Plate Number</Label>
-          <Input 
+          <Label htmlFor="plate-number">Plate Number</Label>
+          <Input id="plate-number" 
             value={draft.plate_number} 
             onChange={(e) => updateDraft({ plate_number: e.target.value })}
             placeholder="e.g., ABC-1234"

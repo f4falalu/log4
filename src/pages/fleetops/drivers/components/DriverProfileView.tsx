@@ -287,14 +287,14 @@ export function DriverProfileView({ driver, onBack, onEdit }: DriverProfileViewP
 
                       {/* Hover Actions */}
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                        <Button
+                        <Button aria-label="Download"
                           size="icon"
                           variant="secondary"
                           className="h-8 w-8"
                         >
                           <Download className="h-4 w-4" />
                         </Button>
-                        <Button
+                        <Button aria-label="Delete"
                           size="icon"
                           variant="destructive"
                           className="h-8 w-8"

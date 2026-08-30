@@ -84,9 +84,16 @@ const SettingsLocationsPage = lazy(() => import("./pages/admin/LocationManagemen
 const SettingsIntegrationPage = lazy(() => import("./pages/admin/integration/page"));
 const SettingsProfilePage = lazy(() => import("./pages/settings/profile/page"));
 const SettingsMapPage = lazy(() => import("./pages/settings/map/page"));
+const SettingsAiPage = lazy(() => import("./pages/settings/ai/page"));
 
 // Onboarding
 const OnboardingWizardV2 = lazy(() => import("./components/onboarding/OnboardingWizardV2"));
+
+// Dashboard (iLMD integration)
+const DashboardLayout = lazy(() => import("./pages/dashboard/layout").then(m => ({ default: m.DashboardLayout })));
+const DashboardPage = lazy(() => import("./pages/dashboard/page"));
+const DashboardConsolidationPage = lazy(() => import("./pages/dashboard/consolidation/page"));
+const DashboardExceptionsPage = lazy(() => import("./pages/dashboard/exceptions/page"));
 const AcceptInvitationPage = lazy(() => import("./pages/invite/AcceptInvitationPage"));
 const ProfileCompletionPage = lazy(() => import("./pages/onboarding/ProfileCompletionPage"));
 
@@ -251,6 +258,17 @@ const App = () => (
                     <Route path="playback" element={<PlaybackMapPage />} />
                   </Route>
 
+                  {/* Dashboard — iLMD integration scorecard */}
+                  <Route path="/dashboard" element={
+                    <ProtectedRoute>
+                      <DashboardLayout />
+                    </ProtectedRoute>
+                  }>
+                    <Route index element={<DashboardPage />} />
+                    <Route path="consolidation" element={<DashboardConsolidationPage />} />
+                    <Route path="exceptions" element={<DashboardExceptionsPage />} />
+                  </Route>
+
                   {/* Intelligence — unified map platform */}
                   <Route path="/intelligence" element={
                     <ProtectedRoute>
@@ -296,6 +314,7 @@ const App = () => (
                     <Route path="access-control" element={<SettingsAccessControlPage />} />
                     <Route path="locations" element={<SettingsLocationsPage />} />
                     <Route path="map" element={<SettingsMapPage />} />
+                    <Route path="ai" element={<SettingsAiPage />} />
                     <Route path="integration" element={<SettingsIntegrationPage />} />
                   </Route>
                   

@@ -247,7 +247,7 @@ export function exportSchedulePdf(
         'Cumul. (km)',
         'ETA',
         'Wait SLA (min)',
-        'Programme',
+        'Program',
         'Level of Care',
       ];
 
@@ -260,7 +260,7 @@ export function exportSchedulePdf(
         const distPrev = stop ? fmtKm(stop.distance_from_prev_km) : '—';
         const cumulDist = stop ? fmtKm(stop.cumulative_distance_km) : '—';
         const waitSLA = stop ? String(stop.waiting_time_min) : String(waitingTimeMin);
-        const programmes = (f.programmes || (f.programme ? [f.programme] : [])).join(', ') || '—';
+        const programs = (f.programs || (f.program ? [f.program] : [])).join(', ') || '—';
 
         return [
           String(idx + 1),
@@ -271,7 +271,7 @@ export function exportSchedulePdf(
           cumulDist,
           etaStr,
           waitSLA,
-          programmes,
+          programs,
           f.level_of_care || '—',
         ];
       });

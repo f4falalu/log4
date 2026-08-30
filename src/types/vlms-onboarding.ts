@@ -91,6 +91,8 @@ export interface CapacityConfig {
   vehicle_dimensions?: DimensionalConfig;
   /** Cargo hold / usable cargo area dimensions */
   dimensions?: DimensionalConfig;
+  /** Interior cabin dimensions (persisted to vehicles.interior_*_cm) */
+  interior_dimensions?: DimensionalConfig;
   tiered_config: TierConfig[];
   use_dimensions: boolean; // Toggle between manual capacity vs. calculated from dimensions
 }
@@ -101,10 +103,14 @@ export interface CapacityConfig {
 
 export type OnboardingStep =
   | 'category'
+  | 'copilot'
   | 'type'
   | 'capacity'
   | 'registration'
   | 'review';
+
+/** Which path through the wizard the user took. */
+export type OnboardingFlow = 'manual' | 'copilot';
 
 export interface OnboardingStepConfig {
   id: OnboardingStep;
@@ -113,7 +119,35 @@ export interface OnboardingStepConfig {
   icon: string; // Lucide icon name
 }
 
+// =====================================================
+// CO-PILOT (AI-assisted onboarding) TYPES
+// =====================================================
+
+export type CopilotStatus = 'idle' | 'analyzing' | 'ready' | 'error';
+
+/** Per-field self-reported model confidence, 0–1. Keys are top-level field names. */
+export type CopilotFieldConfidence = Record<string, number>;
+
+/**
+ * Shape returned by the `vehicle-copilot-analyze` edge function.
+ * Mirrored by the JSON schema the model is constrained to — keep the two in sync.
+ */
+export interface CopilotAnalysis {
+  /** Must match a VEHICLE_CATEGORIES[].code */
+  category_code: string;
+  /** Must match a SUBTYPES[].code, or null when the model could not narrow it down */
+  type_code: string | null;
+  capacity: Partial<CapacityConfig>;
+  registration: Partial<VehicleRegistrationData>;
+  confidence: CopilotFieldConfidence;
+  /** What the model could not determine, in plain language, for the user to fill in */
+  notes: string;
+}
+
 export interface OnboardingState {
+  // Which path the user is on
+  flow: OnboardingFlow;
+
   // Current step
   currentStep: OnboardingStep;
 
@@ -129,6 +163,11 @@ export interface OnboardingState {
 
   // Step 4: Registration details
   registrationData: VehicleRegistrationData;
+
+  // Co-Pilot
+  copilotStatus: CopilotStatus;
+  copilotAnalysis: CopilotAnalysis | null;
+  copilotError: string | null;
 
   // Metadata
   isLoading: boolean;
@@ -203,7 +242,16 @@ export interface VehicleOnboardingFormData extends VehicleRegistrationData {
   length_cm?: number;
   width_cm?: number;
   height_cm?: number;
-  tiered_config: TierConfig[];
+  // Interior cabin dimensions
+  interior_length_cm?: number;
+  interior_width_cm?: number;
+  interior_height_cm?: number;
+  /**
+   * Wrapped as `{ tiers: [...] }` — the shape `compute_total_slots()` and the
+   * `vehicles_tiered_config_valid` CHECK expect, and the shape `slot-mapper.ts`
+   * reads. A bare array passes the CHECK but yields total_slots = 0.
+   */
+  tiered_config: { tiers: TierConfig[] };
 }
 
 // =====================================================
@@ -385,6 +433,35 @@ export const ONBOARDING_STEPS: OnboardingStepConfig[] = [
     icon: 'CheckCircle',
   },
 ];
+
+/**
+ * The Co-Pilot path collapses category + type + config into "snap, then review",
+ * so it gets its own progress strip rather than reusing the manual 5.
+ */
+export const COPILOT_STEPS: OnboardingStepConfig[] = [
+  {
+    id: 'copilot',
+    title: 'Snap Vehicle',
+    description: 'Take or upload photos and let AI build the configuration',
+    icon: 'Camera',
+  },
+  {
+    id: 'type',
+    title: 'Review AI Draft',
+    description: 'Check and edit what the AI filled in',
+    icon: 'Sparkles',
+  },
+  {
+    id: 'review',
+    title: 'Review & Submit',
+    description: 'Review all details before creating the vehicle',
+    icon: 'CheckCircle',
+  },
+];
+
+export function stepsForFlow(flow: OnboardingFlow): OnboardingStepConfig[] {
+  return flow === 'copilot' ? COPILOT_STEPS : ONBOARDING_STEPS;
+}
 
 export const DEFAULT_TIER_CONFIG: TierConfig[] = [
   { tier_name: 'Lower', tier_order: 1, weight_pct: 30, volume_pct: 30 },

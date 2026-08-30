@@ -168,13 +168,13 @@ export function NewInvoiceWizard({ open, onOpenChange, preSelectedRequisitionId,
               <div className="flex justify-between items-center">
                 <DialogTitle className="text-xl font-semibold flex items-center gap-2">
                   {step === 'form' && (
-                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-6 w-6">
+                    <Button aria-label="Back" variant="ghost" size="icon" onClick={handleBack} className="h-6 w-6">
                       <ArrowLeft className="h-4 w-4" />
                     </Button>
                   )}
                   {editingInvoice ? 'Edit Invoice' : step === 'mode' ? 'Create New Invoice' : getModeTitle(selectedMode)}
                 </DialogTitle>
-                <Button
+                <Button aria-label="Close"
                   variant="ghost"
                   size="icon"
                   onClick={handleClose}

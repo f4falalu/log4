@@ -2,14 +2,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
+/** Mirrors the public.vehicle_tiers columns exactly. */
 export interface VehicleTier {
   id: string;
   vehicle_id: string;
   tier_name: string;
-  tier_position: number;
-  max_weight_kg: number;
-  max_volume_m3: number;
-  weight_ratio: number;
+  tier_order: number;
+  max_weight_kg: number | null;
+  max_volume_m3: number | null;
 }
 
 export function useVehicleTiers(vehicleId?: string) {
@@ -22,7 +22,7 @@ export function useVehicleTiers(vehicleId?: string) {
         .from('vehicle_tiers' as any)
         .select('*')
         .eq('vehicle_id', vehicleId)
-        .order('tier_position');
+        .order('tier_order');
 
       if (error) throw error;
       return data as unknown as VehicleTier[];

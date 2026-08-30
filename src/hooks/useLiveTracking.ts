@@ -12,9 +12,13 @@ import { useDriverEvents } from './useDriverEvents';
 import { useLiveMapStore } from '@/stores/liveMapStore';
 import { useRealtimeBatches } from './useRealtimeBatches';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
+import { parseRouteGeometry } from '@/lib/routeGeometry';
+import { resolveVehicleIconKey } from '@/lib/mapVehicleIcons';
+import { fanOutCoLocatedVehicles } from '@/lib/vehicleFanOut';
 import type {
   LiveDriver,
   LiveVehicle,
+  VehiclePositionSource,
   LiveDelivery,
   LiveFacility,
   DriverStatus,
@@ -323,7 +327,65 @@ export function useLiveTracking(options: UseLiveTrackingOptions = {}) {
   const liveVehicles = useMemo((): LiveVehicle[] => {
     const vehicles = vehiclesQuery.data || [];
 
-    return vehicles.map((vehicle): LiveVehicle => {
+    // A vehicle only has live GPS while it is running an active batch. Without a
+    // fallback every idle vehicle collapsed to [0,0] and was filtered out of the
+    // GeoJSON, so a fleet with no active batches drew no vehicle markers at all.
+    // Drivers already resolve position through a chain (GPS → RPC → drivers row);
+    // these are the equivalent fallbacks for vehicles.
+    const driverPositionById = new Map<string, [number, number]>();
+    for (const d of liveDrivers) {
+      if (d.position[0] !== 0 || d.position[1] !== 0) {
+        driverPositionById.set(d.id, d.position);
+      }
+    }
+
+    // vehicles.current_location_id references facilities(id) — a parked vehicle
+    // is plotted at the depot it is stationed at.
+    const facilityPositionById = new Map<string, [number, number]>();
+    for (const f of facilitiesQuery.data || []) {
+      const lng = Number((f as any).lng);
+      const lat = Number((f as any).lat);
+      if (Number.isFinite(lng) && Number.isFinite(lat) && (lng !== 0 || lat !== 0)) {
+        facilityPositionById.set((f as any).id, [lng, lat]);
+      }
+    }
+
+    // Warehouses are the depots vehicles are actually based at. `warehousesQuery`
+    // already filters out rows without coordinates, so no null guard is needed
+    // beyond coercing the numeric strings PostgREST returns.
+    const warehousePositionById = new Map<string, [number, number]>();
+    const locatedWarehouses: { id: string; name: string; position: [number, number] }[] = [];
+    for (const w of warehousesQuery.data || []) {
+      const lng = Number((w as any).lng);
+      const lat = Number((w as any).lat);
+      if (Number.isFinite(lng) && Number.isFinite(lat) && (lng !== 0 || lat !== 0)) {
+        warehousePositionById.set((w as any).id, [lng, lat]);
+        locatedWarehouses.push({
+          id: (w as any).id,
+          name: String((w as any).name ?? ''),
+          position: [lng, lat],
+        });
+      }
+    }
+
+    // Last-resort depot: a vehicle with no telemetry and no depot column is parked
+    // at the workspace's central hub. Prefer a warehouse actually named "central",
+    // then the one most batches dispatch from, then the first located one — so the
+    // choice is stable rather than arbitrary.
+    const batchCountByWarehouse = new Map<string, number>();
+    for (const b of batchesQuery.data || []) {
+      const id = (b as any).warehouse_id as string | undefined;
+      if (id) batchCountByWarehouse.set(id, (batchCountByWarehouse.get(id) ?? 0) + 1);
+    }
+    const centralWarehousePosition: [number, number] | undefined =
+      locatedWarehouses.find((w) => /central/i.test(w.name))?.position ??
+      [...locatedWarehouses]
+        .sort(
+          (a, b) =>
+            (batchCountByWarehouse.get(b.id) ?? 0) - (batchCountByWarehouse.get(a.id) ?? 0)
+        )[0]?.position;
+
+    const resolved = vehicles.map((vehicle): LiveVehicle => {
       // Find batch and driver for this vehicle
       const batch = (batchesQuery.data || []).find(
         (b) => b.vehicle_id === vehicle.id
@@ -331,15 +393,68 @@ export function useLiveTracking(options: UseLiveTrackingOptions = {}) {
       const driver = batch?.driver as { id: string; name: string; phone: string } | null | undefined;
       const gps = driver?.id ? gpsData.positions[driver.id] : null;
 
+      // Last known position of whoever is tied to this vehicle: the driver on its
+      // batch first, then the driver assigned to the vehicle record. `liveDrivers`
+      // has already resolved each driver through GPS → RPC → drivers-table coords,
+      // so this picks up a stale-but-real position when live GPS has stopped.
+      const assignedDriverId = (vehicle as any).current_driver_id as string | null | undefined;
+      const lastKnownDriverPosition =
+        (driver?.id ? driverPositionById.get(driver.id) : undefined) ??
+        (assignedDriverId ? driverPositionById.get(assignedDriverId) : undefined);
+
+      // A vehicle staged on a batch sits at that batch's origin warehouse. The
+      // batches query already embeds the warehouse with coordinates, so prefer
+      // that and fall back to the id lookup if the embed came back empty.
+      const batchWarehouse = (batch as any)?.warehouse as
+        | { id?: string; lat?: number | string | null; lng?: number | string | null }
+        | null
+        | undefined;
+      const embeddedLng = Number(batchWarehouse?.lng);
+      const embeddedLat = Number(batchWarehouse?.lat);
+      const batchWarehousePosition: [number, number] | undefined =
+        Number.isFinite(embeddedLng) &&
+        Number.isFinite(embeddedLat) &&
+        (embeddedLng !== 0 || embeddedLat !== 0)
+          ? [embeddedLng, embeddedLat]
+          : warehousePositionById.get(
+              ((batch as any)?.warehouse_id as string | undefined) ?? ''
+            );
+
+      // Home depot, then the facility the vehicle was last recorded at. These are
+      // different columns with different meanings: home_warehouse_id references
+      // warehouses(id), current_location_id references facilities(id).
+      const homeWarehouseId = (vehicle as any).home_warehouse_id as string | null | undefined;
+      const homePosition = homeWarehouseId
+        ? warehousePositionById.get(homeWarehouseId)
+        : undefined;
+
+      const facilityId = (vehicle as any).current_location_id as string | null | undefined;
+      const facilityPosition = facilityId ? facilityPositionById.get(facilityId) : undefined;
+
+      const depotPosition = homePosition ?? facilityPosition ?? centralWarehousePosition;
+
+      const position: [number, number] = gps
+        ? [gps.lng, gps.lat]
+        : lastKnownDriverPosition ?? batchWarehousePosition ?? depotPosition ?? [0, 0];
+
+      const positionSource: VehiclePositionSource = gps
+        ? 'live'
+        : lastKnownDriverPosition
+          ? 'driver'
+          : batchWarehousePosition
+            ? 'batch-warehouse'
+            : depotPosition
+              ? 'depot'
+              : 'none';
+
       return {
         id: vehicle.id,
         plate: vehicle.plate_number || 'Unknown',
         type: vehicle.type || 'truck',
         make: vehicle.make,
         model: vehicle.model,
-        position: gps
-          ? [gps.lng, gps.lat]
-          : [0, 0],
+        position,
+        positionSource,
         capacity: vehicle.capacity || 100,
         utilization: batch ? calculateBatchUtilization(batch as any) : 0,
         driverId: driver?.id || null,
@@ -352,7 +467,16 @@ export function useLiveTracking(options: UseLiveTrackingOptions = {}) {
         isActive: !!batch,
       };
     });
-  }, [vehiclesQuery.data, batchesQuery.data, gpsData.positions]);
+
+    return fanOutCoLocatedVehicles(resolved);
+  }, [
+    vehiclesQuery.data,
+    batchesQuery.data,
+    gpsData.positions,
+    liveDrivers,
+    facilitiesQuery.data,
+    warehousesQuery.data,
+  ]);
 
   // Transform to LiveDelivery objects
   const liveDeliveries = useMemo((): LiveDelivery[] => {
@@ -495,26 +619,44 @@ export function useLiveTracking(options: UseLiveTrackingOptions = {}) {
   );
 
   const vehicleGeoJSON = useMemo(
-    (): MapFeatureCollection<VehicleMarkerProperties> => ({
-      type: 'FeatureCollection',
-      features: filteredVehicles
-        .filter((v) => v.position[0] !== 0 && v.position[1] !== 0)
-        .map((vehicle) => ({
-          type: 'Feature',
+    (): MapFeatureCollection<VehicleMarkerProperties> => {
+      const plottable = filteredVehicles.filter(
+        (v) => v.position[0] !== 0 && v.position[1] !== 0
+      );
+
+      // "The vehicle layer is on and the count is non-zero, but the map is empty"
+      // is otherwise completely silent — every vehicle gets dropped here when no
+      // position source resolves. Say so rather than rendering nothing.
+      if (import.meta.env.DEV && filteredVehicles.length > 0 && plottable.length === 0) {
+        console.warn(
+          `[useLiveTracking] ${filteredVehicles.length} vehicle(s) have no resolvable ` +
+            'position and will not be drawn on the map. Checked, in order: live driver ' +
+            'GPS, last-known driver coords, batch origin warehouse, ' +
+            'vehicles.home_warehouse_id, vehicles.current_location_id.'
+        );
+      }
+
+      return {
+        type: 'FeatureCollection',
+        features: plottable.map((vehicle) => ({
+          type: 'Feature' as const,
           geometry: {
-            type: 'Point',
+            type: 'Point' as const,
             coordinates: vehicle.position,
           },
           properties: {
             id: vehicle.id,
             plate: vehicle.plate,
             type: vehicle.type,
+            iconKey: resolveVehicleIconKey(vehicle.type, vehicle.make, vehicle.model),
             utilization: vehicle.utilization,
             isActive: vehicle.isActive,
             driverId: vehicle.driverId,
+            positionSource: vehicle.positionSource,
           },
         })),
-    }),
+      };
+    },
     [filteredVehicles]
   );
 
@@ -778,20 +920,16 @@ function calculateBatchUtilization(batch: {
 }
 
 function extractRoutePath(batch: any, facilities: LiveFacility[] = []): [number, number][] {
-  // 1. Try to get detailed road path from optimized_route (if available)
-  if (batch.optimized_route) {
-    const routeData = batch.optimized_route;
+  // 1. Real road geometry, in whichever shape the writer happened to persist.
+  //    The warehouse acts as the reference point that resolves bare-array axis order.
+  const wh = batch.warehouse;
+  const hint =
+    wh && Number.isFinite(Number(wh.lat)) && Number.isFinite(Number(wh.lng))
+      ? { lat: Number(wh.lat), lng: Number(wh.lng) }
+      : null;
 
-    // Check if it's a GeoJSON LineString
-    if (routeData.type === 'LineString' && Array.isArray(routeData.coordinates)) {
-      return routeData.coordinates;
-    }
-
-    // Check if it's a nested structure like { geometry: { coordinates: [...] } }
-    if (routeData.geometry?.type === 'LineString' && Array.isArray(routeData.geometry.coordinates)) {
-      return routeData.geometry.coordinates;
-    }
-  }
+  const roadPath = parseRouteGeometry(batch.optimized_route, hint);
+  if (roadPath.length > 1) return roadPath;
 
   // 2. Fallback: Build straight-line route from components
   return buildRouteFromFacilities(batch.warehouse, facilities);

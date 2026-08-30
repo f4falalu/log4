@@ -143,9 +143,6 @@ export function BottomDataPanel({
                           <Navigation className="h-3 w-3" />
                           <span>En route</span>
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
-                          ETA: ~{Math.floor(Math.random() * 30 + 10)} min
-                        </div>
                       </div>
                     )}
 

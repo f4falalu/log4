@@ -1,4 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { useAbilityContext } from '@/rbac';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { Plus, Search, FileText, CheckCircle, Package, Truck, Check, XCircle } from 'lucide-react';
@@ -13,7 +15,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useInvoices, useInvoicesStats } from '@/hooks/useInvoices';
+import { useInvoice, useInvoices, useInvoicesStats } from '@/hooks/useInvoices';
 import type { Invoice, InvoiceStatus, InvoiceFilters } from '@/types/invoice';
 import { INVOICE_STATUS_CONFIG } from '@/types/invoice';
 import { InvoiceRow } from './components/InvoiceRow';
@@ -43,6 +45,8 @@ const STATUS_ICONS: Record<InvoiceStatus, React.ComponentType<{ className?: stri
 export default function InvoicePage() {
   const { can } = useAbilityContext();
   const canProcess = can('invoice.process');
+
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Filters state
   const [filters, setFilters] = useState<InvoiceFilters>({});
@@ -92,15 +96,53 @@ export default function InvoicePage() {
     return groups;
   }, [invoices]);
 
+  // ---- deep linking: /storefront/invoice?invoice=<uuid> --------------------
+  // Query param rather than a route param, matching the ?tab= precedent in
+  // storefront/zones and storefront/programs, so App.tsx needs no change.
+  const deepLinkId = searchParams.get('invoice');
+
+  // Fed independently of the filtered list, so a deep link resolves even when
+  // the target is excluded by the current search/status filter or sits outside
+  // the loaded page. This is also what hydrates `items` for the edit path.
+  const { data: hydratedInvoice, isError: deepLinkError } = useInvoice(
+    deepLinkId ?? selectedInvoice?.id,
+  );
+
+  useEffect(() => {
+    if (!deepLinkId || !hydratedInvoice) return;
+    if (selectedInvoice?.id === hydratedInvoice.id) return;
+    setSelectedInvoice(hydratedInvoice);
+    setIsDetailOpen(true);
+    setOpenAccordions((prev) =>
+      prev.includes(hydratedInvoice.status) ? prev : [...prev, hydratedInvoice.status],
+    );
+  }, [deepLinkId, hydratedInvoice, selectedInvoice?.id]);
+
+  // A deleted invoice, or one from another workspace: clear the param rather
+  // than leaving a URL that fails again on refresh.
+  useEffect(() => {
+    if (!deepLinkId || !deepLinkError) return;
+    toast.error('Invoice not found');
+    const next = new URLSearchParams(searchParams);
+    next.delete('invoice');
+    setSearchParams(next, { replace: true });
+  }, [deepLinkId, deepLinkError, searchParams, setSearchParams]);
+
   // Handlers
   const handleInvoiceClick = (invoice: Invoice) => {
     setSelectedInvoice(invoice);
     setIsDetailOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.set('invoice', invoice.id);
+    setSearchParams(next, { replace: true });
   };
 
   const handleCloseDetail = () => {
     setIsDetailOpen(false);
     setSelectedInvoice(null);
+    const next = new URLSearchParams(searchParams);
+    next.delete('invoice');
+    setSearchParams(next, { replace: true });
   };
 
   return (
@@ -272,10 +314,18 @@ export default function InvoicePage() {
           <InvoiceDetailPanel
             invoice={selectedInvoice}
             onClose={handleCloseDetail}
-            onEdit={canProcess ? () => {
-              setEditingInvoice(selectedInvoice);
-              setIsWizardOpen(true);
-            } : undefined}
+            // Must be the HYDRATED invoice: the list-shaped row has items: [],
+            // and ManualEntryForm then seeds a single blank line which
+            // useFullUpdateInvoice writes back as the entire line-item set —
+            // silently destroying the invoice's contents on save.
+            onEdit={
+              canProcess && hydratedInvoice
+                ? () => {
+                    setEditingInvoice(hydratedInvoice);
+                    setIsWizardOpen(true);
+                  }
+                : undefined
+            }
           />
         )}
       </div>

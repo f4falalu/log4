@@ -28,6 +28,7 @@ import { useTetherGeometry } from '@/hooks/useTetherGeometry';
 import { useDebouncedCallback } from 'use-debounce';
 import { useMapSettings } from '@/hooks/settings/useMapSettings';
 import { searchAddress, type GeoapifyPlace } from '@/lib/geoapify';
+import { FALLBACK_GLYPHS_URL } from '@/lib/mapFonts';
 import { MapOverlayControls } from '@/components/map/MapOverlayControls';
 import { Search, X, MapPin, Copy, Check, Settings, Locate } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -355,8 +356,12 @@ export function LiveMapView({ onEntitySelect }: LiveMapViewProps) {
     const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN || 'YOUR_MAPBOX_TOKEN';
     const mapboxStyle = `https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${mapboxToken}`;
 
+    // Raster-only styles carry no glyphs endpoint, which makes every symbol
+    // layer we add (facility/warehouse/driver names) fail to render. Point them
+    // at a public Noto Sans glyph host so our labels survive a basemap switch.
     const osmStyle: any = {
       version: 8,
+      glyphs: FALLBACK_GLYPHS_URL,
       sources: {
         osm: {
           type: 'raster',
@@ -371,6 +376,7 @@ export function LiveMapView({ onEntitySelect }: LiveMapViewProps) {
 
     const satelliteStyle: any = {
       version: 8,
+      glyphs: FALLBACK_GLYPHS_URL,
       sources: {
         satellite: {
           type: 'raster',
@@ -396,6 +402,7 @@ export function LiveMapView({ onEntitySelect }: LiveMapViewProps) {
     else if (typeof fallbackStyle === 'string' && fallbackStyle.includes('{z}')) {
       fallbackStyle = {
         version: 8,
+        glyphs: FALLBACK_GLYPHS_URL,
         sources: {
           'raster-tiles': { type: 'raster', tiles: [fallbackStyle], tileSize: 256, maxzoom: 18, attribution: '&copy; OpenStreetMap contributors' }
         },

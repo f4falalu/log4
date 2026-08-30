@@ -87,7 +87,7 @@ export default function StorefrontFacilities() {
     ward: true,
     level_of_care: true,
     ip_name: true,
-    programme: true,
+    program: true,
     funding_source: true,
     coordinates: true,
   });
@@ -675,11 +675,11 @@ export default function StorefrontFacilities() {
             </Select>
 
             <Select
-              value={filters.programme || ''}
-              onValueChange={(value) => handleFilterChange('programme', value)}
+              value={filters.program || ''}
+              onValueChange={(value) => handleFilterChange('program', value)}
             >
               <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Programme" />
+                <SelectValue placeholder="Program" />
               </SelectTrigger>
               <SelectContent>
                 {programs.map((program) => (
@@ -708,7 +708,7 @@ export default function StorefrontFacilities() {
                   ward: 'Ward',
                   level_of_care: 'Level of Care',
                   ip_name: 'IP Name',
-                  programme: 'Programme',
+                  program: 'Program',
                   funding_source: 'Funding Source',
                   service_zone: 'Service Zone',
                   coordinates: 'Coordinates',

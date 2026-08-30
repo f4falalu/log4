@@ -72,7 +72,7 @@ export function TransferDetailPanel({ transferId, onClose }: TransferDetailPanel
                 {statusCfg.label}
               </Badge>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} className="flex-shrink-0">
+            <Button aria-label="Close" variant="ghost" size="icon" onClick={onClose} className="flex-shrink-0">
               <X className="h-4 w-4" />
             </Button>
           </div>

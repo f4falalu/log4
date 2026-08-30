@@ -540,20 +540,25 @@ export async function getRouteEfficiency(
  * Get facility delivery coverage metrics
  * @param startDate - Optional start date (YYYY-MM-DD)
  * @param endDate - Optional end date (YYYY-MM-DD)
- * @param programme - Optional program to filter by
+ * @param program - Optional program to filter by
  * @returns Array of facility coverage metrics
  */
 export async function getFacilityCoverage(
   workspaceId: string,
   startDate?: string | null,
   endDate?: string | null,
-  programme?: string | null
+  program?: string | null
 ): Promise<FacilityCoverage[]> {
   const { data, error } = await supabase.rpc('get_facility_coverage', {
     workspace_id: workspaceId,
     start_date: startDate || null,
     end_date: endDate || null,
-    p_programme: programme || null,
+    // PostgREST resolves overloads by ARGUMENT NAME, so this key must match the
+    // deployed parameter exactly -- it is `p_program` as of 20260818000011.
+    // (Before that rename the parameter was `p_programme` while this sent
+    // `p_programme` too, so verify against pg_get_function_identity_arguments
+    // rather than assuming, if this ever stops resolving.)
+    p_program: program || null,
   });
 
   if (error) handleSupabaseError(error, 'getFacilityCoverage');

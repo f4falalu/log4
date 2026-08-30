@@ -52,7 +52,7 @@ function FacilityInsights({ facility, onClose }: { facility: FacilityClickPayloa
             <MapPin className="h-4 w-4" />
             Facility Insights
           </CardTitle>
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onClose}>
+          <Button aria-label="Close" variant="ghost" size="icon" className="h-6 w-6" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -144,7 +144,7 @@ function RouteInsights({ route, onClose }: { route: RouteInsightsData; onClose: 
             <Route className="h-4 w-4" />
             Route Insights
           </CardTitle>
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onClose}>
+          <Button aria-label="Close" variant="ghost" size="icon" className="h-6 w-6" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>

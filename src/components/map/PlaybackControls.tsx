@@ -203,7 +203,7 @@ export function PlaybackControls({
     return (
       <ControlSurface variant="playback" position="bottom-center" className={cn('flex-row items-center', className)}>
         {/* Play/Pause */}
-        <Button
+        <Button aria-label="Play or pause"
           variant="ghost"
           size="icon"
           onClick={handlePlayPause}
@@ -221,7 +221,7 @@ export function PlaybackControls({
         </Button>
 
         {/* Stop */}
-        <Button
+        <Button aria-label="Stop"
           variant="ghost"
           size="icon"
           onClick={onStop}
@@ -313,7 +313,7 @@ export function PlaybackControls({
           </Button>
 
           {/* Play/Pause */}
-          <Button
+          <Button aria-label="Play or pause"
             variant="ghost"
             size="icon"
             onClick={handlePlayPause}

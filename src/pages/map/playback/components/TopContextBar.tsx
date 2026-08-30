@@ -224,7 +224,7 @@ export function TopContextBar({
         {/* Calendar popover */}
         <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
           <PopoverTrigger asChild>
-            <Button
+            <Button aria-label="Pick a date"
               variant={filterDate ? 'default' : 'outline'}
               size="icon"
               className="h-10 w-10 shrink-0"

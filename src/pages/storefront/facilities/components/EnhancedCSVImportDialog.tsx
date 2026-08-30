@@ -127,7 +127,7 @@ export function EnhancedCSVImportDialog({ open, onOpenChange }: EnhancedCSVImpor
     const knownFields = [
       'name', 'address', 'latitude', 'longitude', 'lga', 'ward',
       'service_zone', 'level_of_care', 'type', 'state', 'warehouse_code',
-      'ip_name', 'funding_source', 'programme', 'phone', 'email',
+      'ip_name', 'funding_source', 'program', 'phone', 'email',
       'contact_person', 'capacity', 'storage_capacity', 'operating_hours',
       'pcr_service', 'cd4_service', 'type_of_service', 'designation',
       'contact_name_pharmacy', 'phone_pharmacy', 'geo_coordinates',
@@ -354,7 +354,7 @@ export function EnhancedCSVImportDialog({ open, onOpenChange }: EnhancedCSVImpor
       state: row.state || 'kano',
       ip_name: row.ip_name || null,
       funding_source: row.funding_source || null,
-      programme: row.programme || null,
+      program: row.program || null,
       pcr_service: parseCsvBoolean(String(row.pcr_service ?? '')),
       cd4_service: parseCsvBoolean(String(row.cd4_service ?? '')),
       type_of_service: row.type_of_service || null,

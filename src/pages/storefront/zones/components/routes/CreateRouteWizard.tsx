@@ -96,7 +96,7 @@ export function CreateRouteWizard({ open, onOpenChange, onSandboxSelect }: Creat
           <DialogHeader className="flex flex-col gap-2 pb-0">
             <div className="flex items-center gap-3">
               {selectedMode && (
-                <Button variant="ghost" size="icon" className="h-8 w-8 -ml-2" onClick={handleBack}>
+                <Button aria-label="Back" variant="ghost" size="icon" className="h-8 w-8 -ml-2" onClick={handleBack}>
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
               )}

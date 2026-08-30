@@ -22,6 +22,16 @@ import { cn } from '@/lib/utils';
 import { getStatusColors } from '@/lib/designTokens';
 import { PaginationControls, usePagination } from '@/components/ui/pagination-controls';
 import { EmptyState } from '@/components/ui/empty-state';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import type { Database } from '@/integrations/supabase/types';
 
 type Vehicle = Database['public']['Tables']['vehicles']['Row'];
@@ -30,6 +40,7 @@ export default function VehiclesPage() {
   const navigate = useNavigate();
   const [isConfiguratorOpen, setIsConfiguratorOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<Vehicle | null>(null);
 
   // Store state
   const filters = useVehiclesStore((state) => state.filters);
@@ -52,10 +63,24 @@ export default function VehiclesPage() {
     navigate(`/fleetops/vlms/vehicles/${vehicle.id}/edit`);
   };
 
-  const handleDelete = async (vehicle: Vehicle) => {
-    if (confirm(`Are you sure you want to delete vehicle ${vehicle.vehicle_id}?`)) {
-      await deleteVehicle.mutateAsync(vehicle.id);
-    }
+  // This is a permanent hard delete with no undo, so the dialog must name the
+  // record. It previously used a native confirm() that interpolated
+  // vehicle.vehicle_id — a column that is null on every row — so it read
+  // "delete vehicle undefined" and identified nothing.
+  const vehicleLabel = (vehicle: Vehicle) =>
+    vehicle.license_plate ||
+    vehicle.plate_number ||
+    [vehicle.make, vehicle.model].filter(Boolean).join(' ') ||
+    vehicle.id;
+
+  const handleDelete = (vehicle: Vehicle) => {
+    setPendingDelete(vehicle);
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    await deleteVehicle.mutateAsync(pendingDelete.id);
+    setPendingDelete(null);
   };
 
   const getStatusBadge = (status: string) => {
@@ -94,7 +119,7 @@ export default function VehiclesPage() {
       vehicle.make?.toLowerCase().includes(query) ||
       vehicle.model?.toLowerCase().includes(query) ||
       vehicle.license_plate?.toLowerCase().includes(query) ||
-      vehicle.vehicle_id?.toLowerCase().includes(query)
+      vehicle.plate_number?.toLowerCase().includes(query)
     );
   });
 
@@ -139,6 +164,35 @@ export default function VehiclesPage() {
         open={isConfiguratorOpen}
         onOpenChange={setIsConfiguratorOpen}
       />
+
+      {/* Delete confirmation — names the record and states irreversibility */}
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {pendingDelete ? vehicleLabel(pendingDelete) : 'vehicle'}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the vehicle and everything attached to it —
+              maintenance records, fuel logs, inspections, incidents and tier
+              configuration. It cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteVehicle.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              disabled={deleteVehicle.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteVehicle.isPending ? 'Deleting…' : 'Delete vehicle'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">

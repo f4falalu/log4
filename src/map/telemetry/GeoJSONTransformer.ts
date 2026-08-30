@@ -83,7 +83,7 @@ export function facilitiesToGeoJSON(
         name: facility.name,
         address: facility.address,
         facilityType: facility.type || 'other',
-        programme: facility.programme,
+        program: facility.program,
         serviceZone: facility.service_zone,
         levelOfCare: facility.level_of_care,
 

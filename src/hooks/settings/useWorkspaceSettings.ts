@@ -24,6 +24,12 @@ export interface WorkspaceSettings {
   working_hours_end?: string;
   date_format?: string;
   coordinate_policy?: CoordinatePolicy;
+  /**
+   * Create a draft invoice automatically when a requisition is approved.
+   * Default false — the manual Generate Invoice action stays primary unless a
+   * workspace opts in.
+   */
+  auto_invoice_on_approval?: boolean;
 }
 
 export interface WorkspaceSettingsResult {

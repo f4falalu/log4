@@ -2,6 +2,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useOnboardingWizard } from '@/hooks/onboarding/useOnboardingWizard';
 import OnboardingStepperSidebar from './OnboardingStepperSidebar';
 import OrganizationStep from './steps/OrganizationStep';
+import TemplateStep from './steps/TemplateStep';
 import TeamSetupStep from './steps/TeamSetupStep';
 import DataImportStep from './steps/DataImportStep';
 import FleetSetupStep from './steps/FleetSetupStep';
@@ -86,6 +87,8 @@ export default function OnboardingWizardV2() {
     switch (wizard.state.currentStep) {
       case 'organization':
         return <OrganizationStep wizard={wizard} />;
+      case 'template':
+        return <TemplateStep wizard={wizard} />;
       case 'team':
         return <TeamSetupStep wizard={wizard} />;
       case 'data_import':

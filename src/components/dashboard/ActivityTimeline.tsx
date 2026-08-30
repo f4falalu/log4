@@ -1,19 +1,29 @@
+import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { 
-  Truck, 
-  Package, 
-  CheckCircle2, 
-  User, 
-  Clock, 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import {
+  Truck,
+  Package,
+  CheckCircle2,
+  User,
+  Clock,
   AlertTriangle,
   MapPin,
   Play,
-  Square
+  Square,
+  ChevronDown
 } from 'lucide-react';
 import { DeliveryBatch } from '@/types';
 import { useDrivers } from '@/hooks/useDrivers';
+import { cn } from '@/lib/utils';
+
+const COLLAPSE_KEY = 'cc-activity-collapsed';
 
 interface ActivityTimelineProps {
   batches: DeliveryBatch[];
@@ -33,6 +43,20 @@ interface TimelineEvent {
 
 const ActivityTimeline = ({ batches }: ActivityTimelineProps) => {
   const { data: drivers = [] } = useDrivers();
+
+  // Persist collapsed state so the section stays how the operator left it.
+  const [open, setOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem(COLLAPSE_KEY) !== '1';
+  });
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    try {
+      localStorage.setItem(COLLAPSE_KEY, next ? '0' : '1');
+    } catch {
+      /* ignore storage failures (private mode / quota) */
+    }
+  };
 
   // Generate timeline events from batches
   const generateEvents = (): TimelineEvent[] => {
@@ -171,15 +195,26 @@ const ActivityTimeline = ({ batches }: ActivityTimelineProps) => {
 
   return (
     <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            Activity Timeline
-          </CardTitle>
-          <Badge variant="outline">{events.length} events</Badge>
-        </div>
-      </CardHeader>
+      <Collapsible open={open} onOpenChange={handleOpenChange}>
+        <CardHeader className="py-0">
+          <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              Activity Timeline
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">{events.length} events</Badge>
+              <ChevronDown
+                className={cn(
+                  'h-4 w-4 text-muted-foreground transition-transform duration-200',
+                  !open && '-rotate-90'
+                )}
+                aria-hidden
+              />
+            </div>
+          </CollapsibleTrigger>
+        </CardHeader>
+        <CollapsibleContent>
       <CardContent className="p-0">
         <ScrollArea className="h-[400px]">
           <div className="p-6 pt-0 space-y-1">
@@ -231,6 +266,8 @@ const ActivityTimeline = ({ batches }: ActivityTimelineProps) => {
           </div>
         </ScrollArea>
       </CardContent>
+        </CollapsibleContent>
+      </Collapsible>
     </Card>
   );
 };

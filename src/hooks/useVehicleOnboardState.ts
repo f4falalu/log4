@@ -7,14 +7,20 @@ import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import type {
   OnboardingStep,
+  OnboardingFlow,
   OnboardingState,
   VehicleCategory,
   VehicleType,
   CapacityConfig,
+  CopilotAnalysis,
+  CopilotStatus,
+  TierConfig,
   VehicleRegistrationData,
   VehicleOnboardingFormData,
 } from '@/types/vlms-onboarding';
+import { stepsForFlow } from '@/types/vlms-onboarding';
 import { createCapacityConfigFromDefaults } from '@/lib/vlms/capacityCalculations';
+import { getCategoryByCode, getSubtypeByCode } from '@/lib/vlms/vehicleTaxonomy';
 
 // =====================================================
 // INITIAL STATES
@@ -39,15 +45,55 @@ const initialRegistrationData: VehicleRegistrationData = {
 };
 
 const initialState: OnboardingState = {
+  flow: 'manual',
   currentStep: 'category',
   selectedCategory: null,
   selectedType: null,
   customTypeName: '',
   capacityConfig: initialCapacityConfig,
   registrationData: initialRegistrationData,
+  copilotStatus: 'idle',
+  copilotAnalysis: null,
+  copilotError: null,
   isLoading: false,
   errors: {},
 };
+
+/** Step ids in order for a given flow — the single source of truth for navigation. */
+function stepIdsForFlow(flow: OnboardingFlow): OnboardingStep[] {
+  return stepsForFlow(flow).map((s) => s.id);
+}
+
+// Limits enforced by the database (validate_vehicle_tier_config trigger and
+// validate_slot_count in 20251203000000_add_tiered_config_validation.sql). The
+// Co-Pilot prompt states them, but a model slip would otherwise surface as an
+// opaque insert failure at the very end of the wizard.
+const MAX_TIERS = 5;
+const MAX_SLOTS_PER_TIER = 12;
+const MAX_TOTAL_SLOTS = 48;
+
+/**
+ * Clamp an AI-produced tier layout into what the database will accept.
+ *
+ * Tiers are filled bottom-up from a fixed slot budget. Once the budget is spent
+ * the remaining tiers are dropped rather than given a floor of 1 — keeping them
+ * would push the total past MAX_TOTAL_SLOTS and the insert would be rejected,
+ * and a tier with no slots carries no load anyway.
+ */
+function clampTierConfig(tiers: TierConfig[]): TierConfig[] {
+  let remaining = MAX_TOTAL_SLOTS;
+
+  return tiers
+    .slice(0, MAX_TIERS)
+    .map((tier) => {
+      const requested = Math.round(tier.slot_count ?? 1);
+      const slotCount = Math.min(Math.max(1, requested), MAX_SLOTS_PER_TIER, remaining);
+      remaining -= slotCount;
+      return { ...tier, slot_count: slotCount };
+    })
+    .filter((tier) => tier.slot_count > 0)
+    .map((tier, index) => ({ ...tier, tier_order: index + 1 }));
+}
 
 // =====================================================
 // STORE INTERFACE
@@ -60,6 +106,13 @@ interface OnboardingActions {
   goToPreviousStep: () => void;
   canGoNext: () => boolean;
   canGoBack: () => boolean;
+
+  // Co-Pilot flow
+  startCopilot: () => void;
+  exitCopilot: () => void;
+  setCopilotStatus: (status: CopilotStatus) => void;
+  setCopilotError: (message: string | null) => void;
+  applyCopilotAnalysis: (analysis: CopilotAnalysis) => void;
 
   // Category selection (Step 1)
   setSelectedCategory: (category: VehicleCategory | null) => void;
@@ -107,18 +160,18 @@ export const useVehicleOnboardState = create<OnboardingState & OnboardingActions
       },
 
       goToNextStep: () => {
-        const { currentStep } = get();
-        const steps: OnboardingStep[] = ['category', 'type', 'capacity', 'registration', 'review'];
+        const { currentStep, flow } = get();
+        const steps = stepIdsForFlow(flow);
         const currentIndex = steps.indexOf(currentStep);
 
-        if (currentIndex < steps.length - 1) {
+        if (currentIndex >= 0 && currentIndex < steps.length - 1) {
           set({ currentStep: steps[currentIndex + 1] }, false, 'goToNextStep');
         }
       },
 
       goToPreviousStep: () => {
-        const { currentStep } = get();
-        const steps: OnboardingStep[] = ['category', 'type', 'capacity', 'registration', 'review'];
+        const { currentStep, flow } = get();
+        const steps = stepIdsForFlow(flow);
         const currentIndex = steps.indexOf(currentStep);
 
         if (currentIndex > 0) {
@@ -127,12 +180,21 @@ export const useVehicleOnboardState = create<OnboardingState & OnboardingActions
       },
 
       canGoNext: () => {
-        const { currentStep, selectedCategory, selectedType, customTypeName, registrationData } =
-          get();
+        const {
+          currentStep,
+          selectedCategory,
+          selectedType,
+          customTypeName,
+          registrationData,
+          copilotStatus,
+        } = get();
 
         switch (currentStep) {
           case 'category':
             return selectedCategory !== null;
+
+          case 'copilot':
+            return copilotStatus === 'ready';
 
           case 'type':
             return selectedType !== null || customTypeName.trim().length > 0;
@@ -158,8 +220,111 @@ export const useVehicleOnboardState = create<OnboardingState & OnboardingActions
       },
 
       canGoBack: () => {
-        const { currentStep } = get();
-        return currentStep !== 'category';
+        const { currentStep, flow } = get();
+        return stepIdsForFlow(flow).indexOf(currentStep) > 0;
+      },
+
+      // =====================================================
+      // CO-PILOT
+      // =====================================================
+
+      startCopilot: () => {
+        set(
+          {
+            ...initialState,
+            flow: 'copilot',
+            currentStep: 'copilot',
+          },
+          false,
+          'startCopilot'
+        );
+      },
+
+      exitCopilot: () => {
+        set(
+          {
+            ...initialState,
+            flow: 'manual',
+            currentStep: 'category',
+          },
+          false,
+          'exitCopilot'
+        );
+      },
+
+      setCopilotStatus: (status) => {
+        set({ copilotStatus: status }, false, 'setCopilotStatus');
+      },
+
+      setCopilotError: (message) => {
+        set(
+          {
+            copilotError: message,
+            copilotStatus: message ? 'error' : 'idle',
+          },
+          false,
+          'setCopilotError'
+        );
+      },
+
+      /**
+       * Apply a Co-Pilot analysis in one atomic set().
+       *
+       * This deliberately does NOT call setSelectedCategory / setSelectedType — those
+       * cascade (setSelectedCategory clears the type and capacity; setSelectedType
+       * overwrites capacityConfig with taxonomy defaults), so calling them in sequence
+       * would wipe the AI's values. Instead: resolve the taxonomy, seed the defaults
+       * it implies, then layer the AI values on top.
+       */
+      applyCopilotAnalysis: (analysis) => {
+        const category = getCategoryByCode(analysis.category_code) ?? null;
+        const type = analysis.type_code ? getSubtypeByCode(analysis.type_code) ?? null : null;
+
+        // Baseline from the taxonomy, so anything the AI omitted still has a sane value.
+        const baseline: CapacityConfig = type
+          ? createCapacityConfigFromDefaults(
+              type.default_capacity_kg,
+              type.default_capacity_m3,
+              type.default_tier_config
+            )
+          : { ...initialCapacityConfig, tiered_config: category?.default_tier_config ?? [] };
+
+        const ai = analysis.capacity ?? {};
+
+        const capacityConfig: CapacityConfig = {
+          ...baseline,
+          ...ai,
+          // Only replace the tier layout when the model actually produced one,
+          // and clamp it to what the database will accept either way.
+          tiered_config:
+            Array.isArray(ai.tiered_config) && ai.tiered_config.length > 0
+              ? clampTierConfig(ai.tiered_config)
+              : baseline.tiered_config,
+          use_dimensions: Boolean(ai.dimensions) || baseline.use_dimensions,
+        };
+
+        const { registrationData } = get();
+
+        set(
+          {
+            selectedCategory: category,
+            selectedType: type,
+            customTypeName: type ? '' : analysis.type_code ?? '',
+            capacityConfig,
+            registrationData: {
+              ...registrationData,
+              ...analysis.registration,
+              // license_plate is required downstream; never let the AI blank it out.
+              license_plate:
+                analysis.registration?.license_plate?.trim() || registrationData.license_plate,
+            },
+            copilotAnalysis: analysis,
+            copilotStatus: 'ready',
+            copilotError: null,
+          },
+          false,
+          'applyCopilotAnalysis'
+        );
       },
 
       // =====================================================
@@ -331,7 +496,19 @@ export const useVehicleOnboardState = create<OnboardingState & OnboardingActions
           length_cm: capacityConfig.dimensions?.length_cm,
           width_cm: capacityConfig.dimensions?.width_cm,
           height_cm: capacityConfig.dimensions?.height_cm,
-          tiered_config: capacityConfig.tiered_config,
+          interior_length_cm: capacityConfig.interior_dimensions?.length_cm,
+          interior_width_cm: capacityConfig.interior_dimensions?.width_cm,
+          interior_height_cm: capacityConfig.interior_dimensions?.height_cm,
+
+          // Wrapped as { tiers: [...] } — the shape compute_total_slots() and
+          // slot-mapper.ts expect. A bare array passes the permissive CHECK but
+          // leaves total_slots at 0 and produces an empty slot map.
+          tiered_config: {
+            tiers: capacityConfig.tiered_config.map((tier) => ({
+              ...tier,
+              slot_count: tier.slot_count ?? 1,
+            })),
+          },
 
           // Required fields for vehicles table — use category code for correct silhouette mapping
           type: selectedType?.code || selectedCategory?.code || 'van',

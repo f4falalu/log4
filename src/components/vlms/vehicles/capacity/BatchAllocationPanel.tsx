@@ -220,6 +220,9 @@ export function BatchAllocationPanel({
     () =>
       [...slotAssignments.entries()].map(([slotKey, facility], i) => ({
         slot_key: slotKey,
+        // VehicleCapacity.vehicle_id (fleetops/payload/types) is the uuid — it is
+        // NOT the vestigial vehicles.vehicle_id column. toVehicleCapacity builds
+        // it as `(v as any).vehicle_id || v.id`, which always resolves to v.id.
         vehicle_id: vehicle.vehicle_id,
         tier_name: getTierNameFromSlotKey(slotKey) ?? '',
         slot_number: parseInt(slotKey.split('-').pop() ?? '0', 10),

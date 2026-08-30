@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "13.0.5"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -34,6 +34,7 @@ export type Database = {
           parent_id: string | null
           population: number | null
           updated_at: string | null
+          warehouse_id: string | null
           workspace_id: string
           zone_id: string | null
         }
@@ -56,6 +57,7 @@ export type Database = {
           parent_id?: string | null
           population?: number | null
           updated_at?: string | null
+          warehouse_id?: string | null
           workspace_id: string
           zone_id?: string | null
         }
@@ -78,6 +80,7 @@ export type Database = {
           parent_id?: string | null
           population?: number | null
           updated_at?: string | null
+          warehouse_id?: string | null
           workspace_id?: string
           zone_id?: string | null
         }
@@ -102,6 +105,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "zone_facility_hierarchy"
             referencedColumns: ["lga_id"]
+          },
+          {
+            foreignKeyName: "admin_units_warehouse_id_fkey"
+            columns: ["warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "admin_units_workspace_id_fkey"
@@ -129,6 +139,69 @@ export type Database = {
             columns: ["zone_id"]
             isOneToOne: false
             referencedRelation: "zones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      batch_invoice_links: {
+        Row: {
+          batch_id: string
+          facility_id: string | null
+          id: string
+          invoice_id: string
+          linked_at: string
+          workspace_id: string
+        }
+        Insert: {
+          batch_id: string
+          facility_id?: string | null
+          id?: string
+          invoice_id: string
+          linked_at?: string
+          workspace_id: string
+        }
+        Update: {
+          batch_id?: string
+          facility_id?: string | null
+          id?: string
+          invoice_id?: string
+          linked_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "batch_invoice_links_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "batch_invoice_links_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "batch_invoice_links_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "zone_facility_hierarchy"
+            referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "batch_invoice_links_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "batch_invoice_links_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -245,6 +318,7 @@ export type Database = {
           correlation_id: string | null
           created_at: string | null
           current_stop_index: number | null
+          cycle_id: string | null
           dispatch_node_id: string | null
           driver_id: string | null
           driver_status: Database["public"]["Enums"]["driver_status"] | null
@@ -254,6 +328,7 @@ export type Database = {
           execution_metadata: Json | null
           external_route_data: Json | null
           facility_ids: string[]
+          facility_packaging: Json | null
           id: string
           is_snapshot_locked: boolean | null
           medication_type: string
@@ -261,9 +336,14 @@ export type Database = {
           notes: string | null
           optimized_route: Json
           payload_utilization_pct: number | null
+          plan_id: string | null
+          planning_window_end: string | null
+          planning_window_start: string | null
           pre_batch_id: string | null
           priority: Database["public"]["Enums"]["delivery_priority"]
+          program_ids: string[]
           route_constraints: Json | null
+          route_fallback_used: boolean | null
           route_optimization_method: string | null
           scheduled_date: string
           scheduled_time: string
@@ -277,6 +357,7 @@ export type Database = {
           total_weight: number | null
           updated_at: string | null
           vehicle_id: string | null
+          vehicle_ids: string[] | null
           vehicle_total_slots: number | null
           warehouse_id: string
           workspace_id: string
@@ -288,6 +369,7 @@ export type Database = {
           correlation_id?: string | null
           created_at?: string | null
           current_stop_index?: number | null
+          cycle_id?: string | null
           dispatch_node_id?: string | null
           driver_id?: string | null
           driver_status?: Database["public"]["Enums"]["driver_status"] | null
@@ -297,6 +379,7 @@ export type Database = {
           execution_metadata?: Json | null
           external_route_data?: Json | null
           facility_ids: string[]
+          facility_packaging?: Json | null
           id?: string
           is_snapshot_locked?: boolean | null
           medication_type: string
@@ -304,9 +387,14 @@ export type Database = {
           notes?: string | null
           optimized_route: Json
           payload_utilization_pct?: number | null
+          plan_id?: string | null
+          planning_window_end?: string | null
+          planning_window_start?: string | null
           pre_batch_id?: string | null
           priority?: Database["public"]["Enums"]["delivery_priority"]
+          program_ids?: string[]
           route_constraints?: Json | null
+          route_fallback_used?: boolean | null
           route_optimization_method?: string | null
           scheduled_date: string
           scheduled_time: string
@@ -320,6 +408,7 @@ export type Database = {
           total_weight?: number | null
           updated_at?: string | null
           vehicle_id?: string | null
+          vehicle_ids?: string[] | null
           vehicle_total_slots?: number | null
           warehouse_id: string
           workspace_id: string
@@ -331,6 +420,7 @@ export type Database = {
           correlation_id?: string | null
           created_at?: string | null
           current_stop_index?: number | null
+          cycle_id?: string | null
           dispatch_node_id?: string | null
           driver_id?: string | null
           driver_status?: Database["public"]["Enums"]["driver_status"] | null
@@ -340,6 +430,7 @@ export type Database = {
           execution_metadata?: Json | null
           external_route_data?: Json | null
           facility_ids?: string[]
+          facility_packaging?: Json | null
           id?: string
           is_snapshot_locked?: boolean | null
           medication_type?: string
@@ -347,9 +438,14 @@ export type Database = {
           notes?: string | null
           optimized_route?: Json
           payload_utilization_pct?: number | null
+          plan_id?: string | null
+          planning_window_end?: string | null
+          planning_window_start?: string | null
           pre_batch_id?: string | null
           priority?: Database["public"]["Enums"]["delivery_priority"]
+          program_ids?: string[]
           route_constraints?: Json | null
+          route_fallback_used?: boolean | null
           route_optimization_method?: string | null
           scheduled_date?: string
           scheduled_time?: string
@@ -363,11 +459,19 @@ export type Database = {
           total_weight?: number | null
           updated_at?: string | null
           vehicle_id?: string | null
+          vehicle_ids?: string[] | null
           vehicle_total_slots?: number | null
           warehouse_id?: string
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "delivery_batches_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "delivery_batches_dispatch_node_id_fkey"
             columns: ["dispatch_node_id"]
@@ -380,6 +484,13 @@ export type Database = {
             columns: ["driver_id"]
             isOneToOne: false
             referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_batches_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "integrated_delivery_plans"
             referencedColumns: ["id"]
           },
           {
@@ -447,6 +558,56 @@ export type Database = {
           },
           {
             foreignKeyName: "delivery_batches_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      delivery_cycles: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          cutoff_at: string | null
+          cycle_end: string
+          cycle_start: string
+          id: string
+          name: string
+          notes: string | null
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          cutoff_at?: string | null
+          cycle_end: string
+          cycle_start: string
+          id?: string
+          name: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          cutoff_at?: string | null
+          cycle_end?: string
+          cycle_start?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_cycles_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -541,6 +702,116 @@ export type Database = {
           },
           {
             foreignKeyName: "delivery_logs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      delivery_requirements: {
+        Row: {
+          created_at: string
+          cycle_id: string
+          due_by: string | null
+          facility_id: string
+          id: string
+          packages: number
+          priority_tier: string | null
+          program_id: string | null
+          requires_cold_chain: boolean
+          slot_demand: number
+          source_invoice_id: string | null
+          source_requisition_id: string | null
+          status: string
+          updated_at: string
+          volume_m3: number
+          weight_kg: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          cycle_id: string
+          due_by?: string | null
+          facility_id: string
+          id?: string
+          packages?: number
+          priority_tier?: string | null
+          program_id?: string | null
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          source_invoice_id?: string | null
+          source_requisition_id?: string | null
+          status?: string
+          updated_at?: string
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          cycle_id?: string
+          due_by?: string | null
+          facility_id?: string
+          id?: string
+          packages?: number
+          priority_tier?: string | null
+          program_id?: string | null
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          source_invoice_id?: string | null
+          source_requisition_id?: string | null
+          status?: string
+          updated_at?: string
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_requirements_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "zone_facility_hierarchy"
+            referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_source_invoice_id_fkey"
+            columns: ["source_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_source_requisition_id_fkey"
+            columns: ["source_requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -674,6 +945,161 @@ export type Database = {
             columns: ["warehouse_id"]
             isOneToOne: false
             referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispatch_runs: {
+        Row: {
+          batch_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          departed_at: string | null
+          dispatched_at: string | null
+          distance_km: number | null
+          driver_id: string | null
+          duration_min: number | null
+          estimated_arrival: string | null
+          id: string
+          notes: string | null
+          planned_departure: string | null
+          planned_return: string | null
+          returned_deliveries: Json | null
+          status: string
+          stops_completed: number
+          stops_total: number
+          updated_at: string
+          vehicle_allocations: Json | null
+          vehicle_id: string | null
+          vehicle_ids: string[] | null
+          workspace_id: string
+        }
+        Insert: {
+          batch_id: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          departed_at?: string | null
+          dispatched_at?: string | null
+          distance_km?: number | null
+          driver_id?: string | null
+          duration_min?: number | null
+          estimated_arrival?: string | null
+          id?: string
+          notes?: string | null
+          planned_departure?: string | null
+          planned_return?: string | null
+          returned_deliveries?: Json | null
+          status?: string
+          stops_completed?: number
+          stops_total?: number
+          updated_at?: string
+          vehicle_allocations?: Json | null
+          vehicle_id?: string | null
+          vehicle_ids?: string[] | null
+          workspace_id: string
+        }
+        Update: {
+          batch_id?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          departed_at?: string | null
+          dispatched_at?: string | null
+          distance_km?: number | null
+          driver_id?: string | null
+          duration_min?: number | null
+          estimated_arrival?: string | null
+          id?: string
+          notes?: string | null
+          planned_departure?: string | null
+          planned_return?: string | null
+          returned_deliveries?: Json | null
+          status?: string
+          stops_completed?: number
+          stops_total?: number
+          updated_at?: string
+          vehicle_allocations?: Json | null
+          vehicle_id?: string | null
+          vehicle_ids?: string[] | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispatch_runs_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicle_slot_availability"
+            referencedColumns: ["vehicle_id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicle_tier_stats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_unified_v"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_with_taxonomy"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles_with_tier_stats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vlms_vehicles_with_taxonomy"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispatch_runs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -1362,9 +1788,11 @@ export type Database = {
           email: string | null
           funding_source: string | null
           funding_source_id: string | null
+          funding_sources: string[] | null
           id: string
           implementing_partner_id: string | null
           ip_name: string | null
+          ip_names: string[] | null
           lat: number
           level_of_care: string | null
           lga: string | null
@@ -1374,8 +1802,9 @@ export type Database = {
           pcr_service: boolean | null
           phone: string | null
           phone_pharmacy: string | null
-          programme: string | null
-          programme_category_id: string | null
+          program: string | null
+          program_id: string | null
+          programs: string[] | null
           service_zone: string | null
           state: string | null
           storage_capacity: number | null
@@ -1403,9 +1832,11 @@ export type Database = {
           email?: string | null
           funding_source?: string | null
           funding_source_id?: string | null
+          funding_sources?: string[] | null
           id?: string
           implementing_partner_id?: string | null
           ip_name?: string | null
+          ip_names?: string[] | null
           lat: number
           level_of_care?: string | null
           lga?: string | null
@@ -1415,8 +1846,9 @@ export type Database = {
           pcr_service?: boolean | null
           phone?: string | null
           phone_pharmacy?: string | null
-          programme?: string | null
-          programme_category_id?: string | null
+          program?: string | null
+          program_id?: string | null
+          programs?: string[] | null
           service_zone?: string | null
           state?: string | null
           storage_capacity?: number | null
@@ -1444,9 +1876,11 @@ export type Database = {
           email?: string | null
           funding_source?: string | null
           funding_source_id?: string | null
+          funding_sources?: string[] | null
           id?: string
           implementing_partner_id?: string | null
           ip_name?: string | null
+          ip_names?: string[] | null
           lat?: number
           level_of_care?: string | null
           lga?: string | null
@@ -1456,8 +1890,9 @@ export type Database = {
           pcr_service?: boolean | null
           phone?: string | null
           phone_pharmacy?: string | null
-          programme?: string | null
-          programme_category_id?: string | null
+          program?: string | null
+          program_id?: string | null
+          programs?: string[] | null
           service_zone?: string | null
           state?: string | null
           storage_capacity?: number | null
@@ -1500,10 +1935,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "facilities_programme_category_id_fkey"
-            columns: ["programme_category_id"]
+            foreignKeyName: "facilities_program_id_fkey"
+            columns: ["program_id"]
             isOneToOne: false
-            referencedRelation: "programme_categories"
+            referencedRelation: "programs"
             referencedColumns: ["id"]
           },
           {
@@ -2170,6 +2605,317 @@ export type Database = {
         }
         Relationships: []
       }
+      import_log_entries: {
+        Row: {
+          entity_id: string | null
+          error_message: string | null
+          field_diffs: Json | null
+          id: string
+          match_confidence: string | null
+          outcome: string
+          raw_data: Json | null
+          record_name: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          row_number: number
+          session_id: string
+        }
+        Insert: {
+          entity_id?: string | null
+          error_message?: string | null
+          field_diffs?: Json | null
+          id?: string
+          match_confidence?: string | null
+          outcome: string
+          raw_data?: Json | null
+          record_name?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          row_number: number
+          session_id: string
+        }
+        Update: {
+          entity_id?: string | null
+          error_message?: string | null
+          field_diffs?: Json | null
+          id?: string
+          match_confidence?: string | null
+          outcome?: string
+          raw_data?: Json | null
+          record_name?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          row_number?: number
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_log_entries_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "import_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      import_sessions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          entity_type: string
+          failed: number
+          id: string
+          inserted: number
+          metadata: Json
+          skipped: number
+          source_file: string | null
+          status: string
+          total_rows: number
+          updated: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          entity_type: string
+          failed?: number
+          id?: string
+          inserted?: number
+          metadata?: Json
+          skipped?: number
+          source_file?: string | null
+          status?: string
+          total_rows?: number
+          updated?: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          entity_type?: string
+          failed?: number
+          id?: string
+          inserted?: number
+          metadata?: Json
+          skipped?: number
+          source_file?: string | null
+          status?: string
+          total_rows?: number
+          updated?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_sessions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integrated_delivery_plans: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          cycle_id: string
+          engine_version: string
+          id: string
+          input_hash: string | null
+          metrics: Json
+          status: string
+          updated_at: string
+          warnings: string[]
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          cycle_id: string
+          engine_version: string
+          id?: string
+          input_hash?: string | null
+          metrics?: Json
+          status?: string
+          updated_at?: string
+          warnings?: string[]
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string
+          engine_version?: string
+          id?: string
+          input_hash?: string | null
+          metrics?: Json
+          status?: string
+          updated_at?: string
+          warnings?: string[]
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integrated_delivery_plans_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integrated_delivery_plans_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integrated_stops: {
+        Row: {
+          created_at: string
+          facility_id: string
+          id: string
+          is_multi_program: boolean | null
+          packages: number
+          plan_id: string
+          program_ids: string[]
+          requirement_ids: string[]
+          requires_cold_chain: boolean
+          slot_demand: number
+          volume_m3: number
+          weight_kg: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          facility_id: string
+          id?: string
+          is_multi_program?: boolean | null
+          packages?: number
+          plan_id: string
+          program_ids?: string[]
+          requirement_ids?: string[]
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          facility_id?: string
+          id?: string
+          is_multi_program?: boolean | null
+          packages?: number
+          plan_id?: string
+          program_ids?: string[]
+          requirement_ids?: string[]
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integrated_stops_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integrated_stops_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "zone_facility_hierarchy"
+            referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "integrated_stops_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "integrated_delivery_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integrated_stops_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integration_exceptions: {
+        Row: {
+          created_at: string
+          detail: Json
+          facility_id: string
+          id: string
+          plan_id: string
+          program_ids: string[]
+          reason: string
+          recommended_action: string | null
+          requirement_ids: string[]
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          detail?: Json
+          facility_id: string
+          id?: string
+          plan_id: string
+          program_ids?: string[]
+          reason: string
+          recommended_action?: string | null
+          requirement_ids?: string[]
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: Json
+          facility_id?: string
+          id?: string
+          plan_id?: string
+          program_ids?: string[]
+          reason?: string
+          recommended_action?: string | null
+          requirement_ids?: string[]
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_exceptions_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_exceptions_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "zone_facility_hierarchy"
+            referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "integration_exceptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "integrated_delivery_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_exceptions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_transfer_items: {
         Row: {
           created_at: string
@@ -2398,6 +3144,8 @@ export type Database = {
           invoice_number: string
           notes: string | null
           packaging_required: boolean | null
+          program: string | null
+          program_id: string | null
           ref_number: string | null
           requisition_id: string | null
           status: string | null
@@ -2416,6 +3164,8 @@ export type Database = {
           invoice_number: string
           notes?: string | null
           packaging_required?: boolean | null
+          program?: string | null
+          program_id?: string | null
           ref_number?: string | null
           requisition_id?: string | null
           status?: string | null
@@ -2434,6 +3184,8 @@ export type Database = {
           invoice_number?: string
           notes?: string | null
           packaging_required?: boolean | null
+          program?: string | null
+          program_id?: string | null
           ref_number?: string | null
           requisition_id?: string | null
           status?: string | null
@@ -2458,6 +3210,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "zone_facility_hierarchy"
             referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "invoices_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "invoices_requisition_id_fkey"
@@ -2494,6 +3253,7 @@ export type Database = {
           lot_number: string | null
           mfg_date: string | null
           program: string | null
+          program_id: string | null
           serial_number: string
           stock_on_hand: number | null
           store_address: string | null
@@ -2516,6 +3276,7 @@ export type Database = {
           lot_number?: string | null
           mfg_date?: string | null
           program?: string | null
+          program_id?: string | null
           serial_number: string
           stock_on_hand?: number | null
           store_address?: string | null
@@ -2538,6 +3299,7 @@ export type Database = {
           lot_number?: string | null
           mfg_date?: string | null
           program?: string | null
+          program_id?: string | null
           serial_number?: string
           stock_on_hand?: number | null
           store_address?: string | null
@@ -2550,6 +3312,13 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "items_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "items_warehouse_id_fkey"
             columns: ["warehouse_id"]
@@ -2926,7 +3695,7 @@ export type Database = {
         Row: {
           attempts: number | null
           created_at: string
-          created_by: string
+          created_by: string | null
           expires_at: string
           id: string
           max_attempts: number | null
@@ -2941,7 +3710,7 @@ export type Database = {
         Insert: {
           attempts?: number | null
           created_at?: string
-          created_by: string
+          created_by?: string | null
           expires_at?: string
           id?: string
           max_attempts?: number | null
@@ -2956,7 +3725,7 @@ export type Database = {
         Update: {
           attempts?: number | null
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           expires_at?: string
           id?: string
           max_attempts?: number | null
@@ -2989,6 +3758,7 @@ export type Database = {
           title: string
           type: string
           user_id: string | null
+          workspace_id: string | null
         }
         Insert: {
           created_at?: string | null
@@ -3000,6 +3770,7 @@ export type Database = {
           title: string
           type: string
           user_id?: string | null
+          workspace_id?: string | null
         }
         Update: {
           created_at?: string | null
@@ -3011,8 +3782,17 @@ export type Database = {
           title?: string
           type?: string
           user_id?: string | null
+          workspace_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "notifications_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       onboarding_requests: {
         Row: {
@@ -3301,13 +4081,25 @@ export type Database = {
           custom_height_cm: number | null
           custom_length_cm: number | null
           custom_width_cm: number | null
+          description: string | null
           facility_id: string | null
           id: string
+          invoice_id: string | null
+          invoice_line_item_id: string | null
+          item_id: string | null
           payload_id: string | null
+          program_id: string | null
           quantity: number | null
+          requisition_id: string | null
+          requisition_item_id: string | null
+          slot_demand: number | null
+          source: string | null
           status: string | null
+          temperature_required: boolean
+          unit_pack: string | null
           volume_m3: number | null
           weight_kg: number | null
+          workspace_id: string | null
         }
         Insert: {
           batch_id?: string | null
@@ -3316,13 +4108,25 @@ export type Database = {
           custom_height_cm?: number | null
           custom_length_cm?: number | null
           custom_width_cm?: number | null
+          description?: string | null
           facility_id?: string | null
           id?: string
+          invoice_id?: string | null
+          invoice_line_item_id?: string | null
+          item_id?: string | null
           payload_id?: string | null
+          program_id?: string | null
           quantity?: number | null
+          requisition_id?: string | null
+          requisition_item_id?: string | null
+          slot_demand?: number | null
+          source?: string | null
           status?: string | null
+          temperature_required?: boolean
+          unit_pack?: string | null
           volume_m3?: number | null
           weight_kg?: number | null
+          workspace_id?: string | null
         }
         Update: {
           batch_id?: string | null
@@ -3331,13 +4135,25 @@ export type Database = {
           custom_height_cm?: number | null
           custom_length_cm?: number | null
           custom_width_cm?: number | null
+          description?: string | null
           facility_id?: string | null
           id?: string
+          invoice_id?: string | null
+          invoice_line_item_id?: string | null
+          item_id?: string | null
           payload_id?: string | null
+          program_id?: string | null
           quantity?: number | null
+          requisition_id?: string | null
+          requisition_item_id?: string | null
+          slot_demand?: number | null
+          source?: string | null
           status?: string | null
+          temperature_required?: boolean
+          unit_pack?: string | null
           volume_m3?: number | null
           weight_kg?: number | null
+          workspace_id?: string | null
         }
         Relationships: [
           {
@@ -3362,10 +4178,59 @@ export type Database = {
             referencedColumns: ["facility_id"]
           },
           {
+            foreignKeyName: "payload_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_invoice_line_item_id_fkey"
+            columns: ["invoice_line_item_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_line_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "payload_items_payload_id_fkey"
             columns: ["payload_id"]
             isOneToOne: false
             referencedRelation: "payloads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_requisition_item_id_fkey"
+            columns: ["requisition_item_id"]
+            isOneToOne: false
+            referencedRelation: "requisition_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -3648,39 +4513,6 @@ export type Database = {
         }
         Relationships: []
       }
-      programme_categories: {
-        Row: {
-          code: string
-          created_at: string | null
-          description: string | null
-          id: string
-          is_active: boolean | null
-          metadata: Json | null
-          name: string
-          updated_at: string | null
-        }
-        Insert: {
-          code: string
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          is_active?: boolean | null
-          metadata?: Json | null
-          name: string
-          updated_at?: string | null
-        }
-        Update: {
-          code?: string
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          is_active?: boolean | null
-          metadata?: Json | null
-          name?: string
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
       programs: {
         Row: {
           code: string
@@ -3846,7 +4678,10 @@ export type Database = {
           created_at: string
           handling_instructions: string | null
           id: string
+          item_id: string | null
           item_name: string
+          match_confidence: number | null
+          match_source: string | null
           qty_issued: number | null
           qty_received: number | null
           qty_returned: number | null
@@ -3863,7 +4698,10 @@ export type Database = {
           created_at?: string
           handling_instructions?: string | null
           id?: string
+          item_id?: string | null
           item_name: string
+          match_confidence?: number | null
+          match_source?: string | null
           qty_issued?: number | null
           qty_received?: number | null
           qty_returned?: number | null
@@ -3880,7 +4718,10 @@ export type Database = {
           created_at?: string
           handling_instructions?: string | null
           id?: string
+          item_id?: string | null
           item_name?: string
+          match_confidence?: number | null
+          match_source?: string | null
           qty_issued?: number | null
           qty_received?: number | null
           qty_returned?: number | null
@@ -3893,7 +4734,22 @@ export type Database = {
           volume_m3?: number | null
           weight_kg?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "requisition_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requisition_items_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       requisition_packaging: {
         Row: {
@@ -4015,6 +4871,7 @@ export type Database = {
           assigned_to_batch_at: string | null
           batch_id: string | null
           created_at: string
+          cycle_id: string | null
           delivered_at: string | null
           facility_id: string
           facility_incharge: string | null
@@ -4027,6 +4884,7 @@ export type Database = {
           pharmacy_incharge: string | null
           priority: string
           program: string | null
+          program_id: string | null
           purpose: string | null
           ready_for_dispatch_at: string | null
           received_from: string | null
@@ -4047,6 +4905,7 @@ export type Database = {
           assigned_to_batch_at?: string | null
           batch_id?: string | null
           created_at?: string
+          cycle_id?: string | null
           delivered_at?: string | null
           facility_id: string
           facility_incharge?: string | null
@@ -4059,6 +4918,7 @@ export type Database = {
           pharmacy_incharge?: string | null
           priority?: string
           program?: string | null
+          program_id?: string | null
           purpose?: string | null
           ready_for_dispatch_at?: string | null
           received_from?: string | null
@@ -4079,6 +4939,7 @@ export type Database = {
           assigned_to_batch_at?: string | null
           batch_id?: string | null
           created_at?: string
+          cycle_id?: string | null
           delivered_at?: string | null
           facility_id?: string
           facility_incharge?: string | null
@@ -4091,6 +4952,7 @@ export type Database = {
           pharmacy_incharge?: string | null
           priority?: string
           program?: string | null
+          program_id?: string | null
           purpose?: string | null
           ready_for_dispatch_at?: string | null
           received_from?: string | null
@@ -4114,6 +4976,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "requisitions_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "requisitions_facility_id_fkey"
             columns: ["facility_id"]
             isOneToOne: false
@@ -4126,6 +4995,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "zone_facility_hierarchy"
             referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "requisitions_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "requisitions_warehouse_id_fkey"
@@ -4543,6 +5419,108 @@ export type Database = {
           },
         ]
       }
+      scenario_assumptions: {
+        Row: {
+          created_at: string
+          id: string
+          key: string
+          scenario_id: string
+          scope: string
+          scope_id: string | null
+          source: string
+          unit: string | null
+          value: number | null
+          value_text: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key: string
+          scenario_id: string
+          scope?: string
+          scope_id?: string | null
+          source?: string
+          unit?: string | null
+          value?: number | null
+          value_text?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key?: string
+          scenario_id?: string
+          scope?: string
+          scope_id?: string | null
+          source?: string
+          unit?: string | null
+          value?: number | null
+          value_text?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenario_assumptions_scenario_id_fkey"
+            columns: ["scenario_id"]
+            isOneToOne: false
+            referencedRelation: "simulation_scenarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scenario_assumptions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scenario_policy_overrides: {
+        Row: {
+          created_at: string
+          id: string
+          inherited: boolean
+          policy_key: string
+          scenario_id: string
+          value: Json
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          inherited?: boolean
+          policy_key: string
+          scenario_id: string
+          value: Json
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inherited?: boolean
+          policy_key?: string
+          scenario_id?: string
+          value?: Json
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenario_policy_overrides_scenario_id_fkey"
+            columns: ["scenario_id"]
+            isOneToOne: false
+            referencedRelation: "simulation_scenarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scenario_policy_overrides_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       schedule_templates: {
         Row: {
           active: boolean | null
@@ -4844,11 +5822,16 @@ export type Database = {
           converted_batch_id: string | null
           created_at: string
           created_by: string | null
+          cycle_id: string | null
           facility_order: string[]
+          facility_packaging: Json | null
           facility_requisition_map: Json
           id: string
           notes: string | null
           planned_date: string
+          planning_window_end: string | null
+          planning_window_start: string | null
+          policy_context: Json | null
           schedule_title: string
           source_method: string
           source_sub_option: string | null
@@ -4856,6 +5839,7 @@ export type Database = {
           start_location_type: string
           status: string
           suggested_vehicle_id: string | null
+          suggested_vehicle_ids: string[] | null
           time_window: string | null
           updated_at: string
           workspace_id: string
@@ -4865,11 +5849,16 @@ export type Database = {
           converted_batch_id?: string | null
           created_at?: string
           created_by?: string | null
+          cycle_id?: string | null
           facility_order?: string[]
+          facility_packaging?: Json | null
           facility_requisition_map?: Json
           id?: string
           notes?: string | null
           planned_date: string
+          planning_window_end?: string | null
+          planning_window_start?: string | null
+          policy_context?: Json | null
           schedule_title: string
           source_method: string
           source_sub_option?: string | null
@@ -4877,6 +5866,7 @@ export type Database = {
           start_location_type: string
           status?: string
           suggested_vehicle_id?: string | null
+          suggested_vehicle_ids?: string[] | null
           time_window?: string | null
           updated_at?: string
           workspace_id: string
@@ -4886,11 +5876,16 @@ export type Database = {
           converted_batch_id?: string | null
           created_at?: string
           created_by?: string | null
+          cycle_id?: string | null
           facility_order?: string[]
+          facility_packaging?: Json | null
           facility_requisition_map?: Json
           id?: string
           notes?: string | null
           planned_date?: string
+          planning_window_end?: string | null
+          planning_window_start?: string | null
+          policy_context?: Json | null
           schedule_title?: string
           source_method?: string
           source_sub_option?: string | null
@@ -4898,6 +5893,7 @@ export type Database = {
           start_location_type?: string
           status?: string
           suggested_vehicle_id?: string | null
+          suggested_vehicle_ids?: string[] | null
           time_window?: string | null
           updated_at?: string
           workspace_id?: string
@@ -4908,6 +5904,13 @@ export type Database = {
             columns: ["converted_batch_id"]
             isOneToOne: false
             referencedRelation: "delivery_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduler_pre_batches_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
             referencedColumns: ["id"]
           },
           {
@@ -5259,6 +6262,128 @@ export type Database = {
         }
         Relationships: []
       }
+      simulation_runs: {
+        Row: {
+          duration_ms: number | null
+          id: string
+          input_hash: string
+          metrics: Json | null
+          result: Json | null
+          run_at: string
+          run_by: string | null
+          scenario_id: string
+          simulation_version: string
+          status: string
+          warnings: Json
+          workspace_id: string
+        }
+        Insert: {
+          duration_ms?: number | null
+          id?: string
+          input_hash: string
+          metrics?: Json | null
+          result?: Json | null
+          run_at?: string
+          run_by?: string | null
+          scenario_id: string
+          simulation_version?: string
+          status?: string
+          warnings?: Json
+          workspace_id: string
+        }
+        Update: {
+          duration_ms?: number | null
+          id?: string
+          input_hash?: string
+          metrics?: Json | null
+          result?: Json | null
+          run_at?: string
+          run_by?: string | null
+          scenario_id?: string
+          simulation_version?: string
+          status?: string
+          warnings?: Json
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "simulation_runs_scenario_id_fkey"
+            columns: ["scenario_id"]
+            isOneToOne: false
+            referencedRelation: "simulation_scenarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "simulation_runs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      simulation_scenarios: {
+        Row: {
+          baseline_date: string | null
+          baseline_snapshot: Json | null
+          baseline_source: string
+          cost_model: Json
+          created_at: string
+          created_by: string | null
+          description: string | null
+          horizon_end: string | null
+          horizon_start: string | null
+          id: string
+          name: string
+          simulation_version: string
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          baseline_date?: string | null
+          baseline_snapshot?: Json | null
+          baseline_source?: string
+          cost_model?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          horizon_end?: string | null
+          horizon_start?: string | null
+          id?: string
+          name: string
+          simulation_version?: string
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          baseline_date?: string | null
+          baseline_snapshot?: Json | null
+          baseline_source?: string
+          cost_model?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          horizon_end?: string | null
+          horizon_start?: string | null
+          id?: string
+          name?: string
+          simulation_version?: string
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "simulation_scenarios_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       slot_assignments: {
         Row: {
           batch_id: string
@@ -5376,30 +6501,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      spatial_ref_sys: {
-        Row: {
-          auth_name: string | null
-          auth_srid: number | null
-          proj4text: string | null
-          srid: number
-          srtext: string | null
-        }
-        Insert: {
-          auth_name?: string | null
-          auth_srid?: number | null
-          proj4text?: string | null
-          srid: number
-          srtext?: string | null
-        }
-        Update: {
-          auth_name?: string | null
-          auth_srid?: number | null
-          proj4text?: string | null
-          srid?: number
-          srtext?: string | null
-        }
-        Relationships: []
       }
       system_settings: {
         Row: {
@@ -5682,7 +6783,6 @@ export type Database = {
       }
       tradeoff_confirmations: {
         Row: {
-          confirmation_location: unknown
           confirmed_at: string | null
           created_at: string | null
           driver_id: string
@@ -5696,7 +6796,6 @@ export type Database = {
           vehicle_id: string | null
         }
         Insert: {
-          confirmation_location?: unknown
           confirmed_at?: string | null
           created_at?: string | null
           driver_id: string
@@ -5710,7 +6809,6 @@ export type Database = {
           vehicle_id?: string | null
         }
         Update: {
-          confirmation_location?: unknown
           confirmed_at?: string | null
           created_at?: string | null
           driver_id?: string
@@ -5990,7 +7088,6 @@ export type Database = {
           estimated_duration: number | null
           id: string
           metadata: Json | null
-          route_geometry: unknown
           route_type: string
           total_distance: number | null
           tradeoff_id: string
@@ -6002,7 +7099,6 @@ export type Database = {
           estimated_duration?: number | null
           id?: string
           metadata?: Json | null
-          route_geometry: unknown
           route_type: string
           total_distance?: number | null
           tradeoff_id: string
@@ -6014,7 +7110,6 @@ export type Database = {
           estimated_duration?: number | null
           id?: string
           metadata?: Json | null
-          route_geometry?: unknown
           route_type?: string
           total_distance?: number | null
           tradeoff_id?: string
@@ -6095,7 +7190,6 @@ export type Database = {
           executed_at: string | null
           handover_address: string | null
           handover_notes: string | null
-          handover_point: unknown
           id: string
           initiated_at: string
           initiated_by: string | null
@@ -6126,7 +7220,6 @@ export type Database = {
           executed_at?: string | null
           handover_address?: string | null
           handover_notes?: string | null
-          handover_point: unknown
           id?: string
           initiated_at?: string
           initiated_by?: string | null
@@ -6157,7 +7250,6 @@ export type Database = {
           executed_at?: string | null
           handover_address?: string | null
           handover_notes?: string | null
-          handover_point?: unknown
           id?: string
           initiated_at?: string
           initiated_by?: string | null
@@ -6255,6 +7347,7 @@ export type Database = {
           personal_message: string | null
           revoked_at: string | null
           revoked_by: string | null
+          role_code: string
           status: Database["public"]["Enums"]["invitation_status"]
           updated_at: string
           workspace_id: string
@@ -6274,6 +7367,7 @@ export type Database = {
           personal_message?: string | null
           revoked_at?: string | null
           revoked_by?: string | null
+          role_code?: string
           status?: Database["public"]["Enums"]["invitation_status"]
           updated_at?: string
           workspace_id: string
@@ -6293,6 +7387,7 @@ export type Database = {
           personal_message?: string | null
           revoked_at?: string | null
           revoked_by?: string | null
+          role_code?: string
           status?: Database["public"]["Enums"]["invitation_status"]
           updated_at?: string
           workspace_id?: string
@@ -6843,6 +7938,7 @@ export type Database = {
           gross_vehicle_weight_kg: number | null
           gross_weight_kg: number | null
           height_cm: number | null
+          home_warehouse_id: string | null
           id: string
           insurance_expiry: string | null
           insurance_policy_number: string | null
@@ -6878,6 +7974,9 @@ export type Database = {
           tiered_config: Json | null
           total_maintenance_cost: number | null
           total_slots: number | null
+          tracker_capabilities: string[]
+          tracker_protocol: string | null
+          tracker_sim_number: string | null
           transmission: string | null
           type: string
           updated_at: string | null
@@ -6924,6 +8023,7 @@ export type Database = {
           gross_vehicle_weight_kg?: number | null
           gross_weight_kg?: number | null
           height_cm?: number | null
+          home_warehouse_id?: string | null
           id?: string
           insurance_expiry?: string | null
           insurance_policy_number?: string | null
@@ -6959,6 +8059,9 @@ export type Database = {
           tiered_config?: Json | null
           total_maintenance_cost?: number | null
           total_slots?: number | null
+          tracker_capabilities?: string[]
+          tracker_protocol?: string | null
+          tracker_sim_number?: string | null
           transmission?: string | null
           type: string
           updated_at?: string | null
@@ -7005,6 +8108,7 @@ export type Database = {
           gross_vehicle_weight_kg?: number | null
           gross_weight_kg?: number | null
           height_cm?: number | null
+          home_warehouse_id?: string | null
           id?: string
           insurance_expiry?: string | null
           insurance_policy_number?: string | null
@@ -7040,6 +8144,9 @@ export type Database = {
           tiered_config?: Json | null
           total_maintenance_cost?: number | null
           total_slots?: number | null
+          tracker_capabilities?: string[]
+          tracker_protocol?: string | null
+          tracker_sim_number?: string | null
           transmission?: string | null
           type?: string
           updated_at?: string | null
@@ -7096,6 +8203,13 @@ export type Database = {
             columns: ["fleet_id"]
             isOneToOne: false
             referencedRelation: "fleets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicles_home_warehouse_id_fkey"
+            columns: ["home_warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
             referencedColumns: ["id"]
           },
           {
@@ -8449,7 +9563,7 @@ export type Database = {
           activated_at: string | null
           address: string | null
           capabilities: Json
-          capacity: number
+          capacity: number | null
           city: string | null
           code: string | null
           contact_email: string | null
@@ -8479,7 +9593,7 @@ export type Database = {
           activated_at?: string | null
           address?: string | null
           capabilities?: Json
-          capacity: number
+          capacity?: number | null
           city?: string | null
           code?: string | null
           contact_email?: string | null
@@ -8509,7 +9623,7 @@ export type Database = {
           activated_at?: string | null
           address?: string | null
           capabilities?: Json
-          capacity?: number
+          capacity?: number | null
           city?: string | null
           code?: string | null
           contact_email?: string | null
@@ -8575,13 +9689,6 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "workspace_countries_country_id_fkey"
-            columns: ["country_id"]
-            isOneToOne: false
-            referencedRelation: "countries"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "workspace_countries_workspace_id_fkey"
             columns: ["workspace_id"]
@@ -8834,20 +9941,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "workspace_states_admin_unit_id_fkey"
-            columns: ["admin_unit_id"]
-            isOneToOne: false
-            referencedRelation: "admin_units"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "workspace_states_admin_unit_id_fkey"
-            columns: ["admin_unit_id"]
-            isOneToOne: false
-            referencedRelation: "zone_facility_hierarchy"
-            referencedColumns: ["lga_id"]
-          },
-          {
             foreignKeyName: "workspace_states_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
@@ -8872,6 +9965,8 @@ export type Database = {
           onboarding_completed_at: string | null
           onboarding_current_step: string | null
           operating_model: string | null
+          operating_template: string | null
+          org_name: string | null
           org_status: Database["public"]["Enums"]["org_status"]
           org_type: string | null
           primary_contact_email: string | null
@@ -8897,6 +9992,8 @@ export type Database = {
           onboarding_completed_at?: string | null
           onboarding_current_step?: string | null
           operating_model?: string | null
+          operating_template?: string | null
+          org_name?: string | null
           org_status?: Database["public"]["Enums"]["org_status"]
           org_type?: string | null
           primary_contact_email?: string | null
@@ -8922,6 +10019,8 @@ export type Database = {
           onboarding_completed_at?: string | null
           onboarding_current_step?: string | null
           operating_model?: string | null
+          operating_template?: string | null
+          org_name?: string | null
           org_status?: Database["public"]["Enums"]["org_status"]
           org_type?: string | null
           primary_contact_email?: string | null
@@ -9162,6 +10261,34 @@ export type Database = {
       }
     }
     Views: {
+      all_invitations_view: {
+        Row: {
+          accepted_at: string | null
+          email: string | null
+          expires_at: string | null
+          id: string | null
+          invitation_token: string | null
+          invited_at: string | null
+          invited_by: string | null
+          invited_by_name: string | null
+          personal_message: string | null
+          revoked_at: string | null
+          role_code: string | null
+          status: Database["public"]["Enums"]["invitation_status"] | null
+          workspace_id: string | null
+          workspace_name: string | null
+          workspace_role: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_invitations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       batch_slot_utilization: {
         Row: {
           batch_id: string | null
@@ -9230,47 +10357,49 @@ export type Database = {
           },
         ]
       }
-      geography_columns: {
+      ilmd_pending_demand_v: {
         Row: {
-          coord_dimension: number | null
-          f_geography_column: unknown
-          f_table_catalog: unknown
-          f_table_name: unknown
-          f_table_schema: unknown
-          srid: number | null
-          type: string | null
+          facility_id: string | null
+          packages: number | null
+          priority_tier: string | null
+          program_id: string | null
+          program_name: string | null
+          requires_cold_chain: boolean | null
+          slot_demand: number | null
+          source_invoice_id: string | null
+          source_requisition_id: string | null
+          submitted_at: string | null
+          volume_m3: number | null
+          weight_kg: number | null
+          workspace_id: string | null
         }
         Relationships: []
       }
-      geometry_columns: {
+      pending_invitations_view: {
         Row: {
-          coord_dimension: number | null
-          f_geometry_column: unknown
-          f_table_catalog: string | null
-          f_table_name: unknown
-          f_table_schema: unknown
-          srid: number | null
-          type: string | null
+          email: string | null
+          expires_at: string | null
+          hours_until_expiry: number | null
+          id: string | null
+          invitation_token: string | null
+          invited_at: string | null
+          invited_by: string | null
+          invited_by_name: string | null
+          personal_message: string | null
+          role_code: string | null
+          workspace_id: string | null
+          workspace_name: string | null
+          workspace_role: string | null
         }
-        Insert: {
-          coord_dimension?: number | null
-          f_geometry_column?: unknown
-          f_table_catalog?: string | null
-          f_table_name?: unknown
-          f_table_schema?: unknown
-          srid?: number | null
-          type?: string | null
-        }
-        Update: {
-          coord_dimension?: number | null
-          f_geometry_column?: unknown
-          f_table_catalog?: string | null
-          f_table_name?: unknown
-          f_table_schema?: unknown
-          srid?: number | null
-          type?: string | null
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "user_invitations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       scheduler_overview_stats: {
         Row: {
@@ -9493,6 +10622,7 @@ export type Database = {
           vin: string | null
           warranty_expiry: string | null
           width_cm: number | null
+          workspace_id: string | null
           year: number | null
         }
         Insert: {
@@ -9562,6 +10692,7 @@ export type Database = {
           vin?: string | null
           warranty_expiry?: string | null
           width_cm?: number | null
+          workspace_id?: string | null
           year?: number | null
         }
         Update: {
@@ -9631,6 +10762,7 @@ export type Database = {
           vin?: string | null
           warranty_expiry?: string | null
           width_cm?: number | null
+          workspace_id?: string | null
           year?: number | null
         }
         Relationships: [
@@ -9688,6 +10820,13 @@ export type Database = {
             columns: ["vehicle_type_id"]
             isOneToOne: false
             referencedRelation: "vehicle_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicles_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -10368,139 +11507,12 @@ export type Database = {
       }
     }
     Functions: {
-      _postgis_deprecate: {
-        Args: { newname: string; oldname: string; version: string }
-        Returns: undefined
-      }
-      _postgis_index_extent: {
-        Args: { col: string; tbl: unknown }
-        Returns: unknown
-      }
-      _postgis_pgsql_version: { Args: never; Returns: string }
-      _postgis_scripts_pgsql_version: { Args: never; Returns: string }
-      _postgis_selectivity: {
-        Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown }
-        Returns: number
-      }
-      _postgis_stats: {
-        Args: { ""?: string; att_name: string; tbl: unknown }
-        Returns: string
-      }
-      _st_3dintersects: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_contains: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_containsproperly: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_coveredby:
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_covers:
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_crosses: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_dwithin: {
-        Args: {
-          geog1: unknown
-          geog2: unknown
-          tolerance: number
-          use_spheroid?: boolean
-        }
-        Returns: boolean
-      }
-      _st_equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      _st_intersects: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_linecrossingdirection: {
-        Args: { line1: unknown; line2: unknown }
-        Returns: number
-      }
-      _st_longestline: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      _st_maxdistance: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      _st_orderingequals: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_overlaps: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_sortablehash: { Args: { geom: unknown }; Returns: number }
-      _st_touches: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      _st_voronoi: {
-        Args: {
-          clip?: unknown
-          g1: unknown
-          return_polygons?: boolean
-          tolerance?: number
-        }
-        Returns: unknown
-      }
-      _st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       accept_invitation: { Args: { p_token: string }; Returns: Json }
       activate_warehouse: { Args: { p_warehouse_id: string }; Returns: boolean }
       activate_zone_configuration: {
         Args: { p_activated_by: string; p_zone_id: string }
         Returns: boolean
       }
-      addauth: { Args: { "": string }; Returns: boolean }
-      addgeometrycolumn:
-        | {
-            Args: {
-              catalog_name: string
-              column_name: string
-              new_dim: number
-              new_srid_in: number
-              new_type: string
-              schema_name: string
-              table_name: string
-              use_typmod?: boolean
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              column_name: string
-              new_dim: number
-              new_srid: number
-              new_type: string
-              schema_name: string
-              table_name: string
-              use_typmod?: boolean
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              column_name: string
-              new_dim: number
-              new_srid: number
-              new_type: string
-              table_name: string
-              use_typmod?: boolean
-            }
-            Returns: string
-          }
       admin_bulk_set_user_permissions: {
         Args: { _permission_ids: string[]; _target_user_id: string }
         Returns: undefined
@@ -10562,6 +11574,14 @@ export type Database = {
         Args: { p_batch_id: string; p_driver_id: string }
         Returns: boolean
       }
+      assign_lga_to_zone: {
+        Args: { p_lga_id: string; p_zone_id: string }
+        Returns: undefined
+      }
+      assign_lga_warehouse: {
+        Args: { p_lga_id: string; p_warehouse_id: string }
+        Returns: undefined
+      }
       assign_requisitions_to_batch: {
         Args: { p_batch_id: string; p_requisition_ids: string[] }
         Returns: number
@@ -10595,6 +11615,10 @@ export type Database = {
         Args: { p_workspace_id: string }
         Returns: boolean
       }
+      check_workspace_name_available: {
+        Args: { p_name: string; p_slug: string }
+        Returns: Json
+      }
       cleanup_expired_email_otps: { Args: never; Returns: number }
       cleanup_expired_scopes: { Args: never; Returns: number }
       cleanup_old_audit_logs: {
@@ -10622,6 +11646,7 @@ export type Database = {
         Returns: string
       }
       compute_total_slots: { Args: { config: Json }; Returns: number }
+      confirm_invited_email: { Args: { p_token: string }; Returns: boolean }
       create_audit_log: {
         Args: {
           _action: string
@@ -10632,6 +11657,10 @@ export type Database = {
           _resource_id: string
           _severity?: string
         }
+        Returns: string
+      }
+      create_invoice_with_items: {
+        Args: { p_invoice: Json; p_items?: Json }
         Returns: string
       }
       create_organization_with_admin: {
@@ -10650,6 +11679,18 @@ export type Database = {
         }
         Returns: string
       }
+      create_requisition_with_items: {
+        Args: { p_items?: Json; p_requisition: Json }
+        Returns: string
+      }
+      create_requisitions_bulk: {
+        Args: { p_batch: Json }
+        Returns: {
+          facility_id: string
+          requisition_id: string
+          requisition_number: string
+        }[]
+      }
       create_workspace: {
         Args: {
           p_country_id?: string
@@ -10667,44 +11708,11 @@ export type Database = {
         Args: { p_volume_m3: number; p_weight_kg: number }
         Returns: string
       }
-      disablelongtransactions: { Args: never; Returns: string }
       dispatch_transfer: { Args: { p_transfer_id: string }; Returns: boolean }
-      dropgeometrycolumn:
-        | {
-            Args: {
-              catalog_name: string
-              column_name: string
-              schema_name: string
-              table_name: string
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              column_name: string
-              schema_name: string
-              table_name: string
-            }
-            Returns: string
-          }
-        | { Args: { column_name: string; table_name: string }; Returns: string }
-      dropgeometrytable:
-        | {
-            Args: {
-              catalog_name: string
-              schema_name: string
-              table_name: string
-            }
-            Returns: string
-          }
-        | { Args: { schema_name: string; table_name: string }; Returns: string }
-        | { Args: { table_name: string }; Returns: string }
-      enablelongtransactions: { Args: never; Returns: string }
       end_driver_session: {
         Args: { p_end_reason?: string; p_session_id: string }
         Returns: boolean
       }
-      equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       expire_stale_sessions: { Args: never; Returns: number }
       find_admin_unit_by_point: {
         Args: {
@@ -10735,108 +11743,12 @@ export type Database = {
         }[]
       }
       generate_email_login_otp: { Args: { p_email: string }; Returns: Json }
+      generate_invoice_number: { Args: never; Returns: string }
       generate_mod4_otp: {
         Args: { p_email: string; p_workspace_id: string }
         Returns: string
       }
-      geometry: { Args: { "": string }; Returns: unknown }
-      geometry_above: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_below: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_cmp: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      geometry_contained_3d: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_contains: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_contains_3d: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_distance_box: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      geometry_distance_centroid: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      geometry_eq: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_ge: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_gt: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_le: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_left: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_lt: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_overabove: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_overbelow: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_overlaps: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_overlaps_3d: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_overleft: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_overright: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_right: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_same: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_same_3d: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geometry_within: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      geomfromewkt: { Args: { "": string }; Returns: unknown }
+      generate_requisition_number: { Args: never; Returns: string }
       get_active_drivers_with_positions: {
         Args: never
         Returns: {
@@ -10925,20 +11837,20 @@ export type Database = {
         }[]
       }
       get_cost_by_program: {
-        Args: { p_end_date?: string; p_start_date?: string }
+        Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
           cost_per_delivery: number
           cost_per_item: number
           cost_per_km: number
-          estimated_fuel_cost: number
-          programme: string
+          program: string
+          total_cost: number
           total_deliveries: number
-          total_distance_km: number
-          total_items_delivered: number
+          total_fuel_cost: number
+          total_maintenance_cost: number
         }[]
       }
       get_cost_kpis: {
-        Args: never
+        Args: { workspace_id: string }
         Returns: {
           active_drivers: number
           active_vehicles: number
@@ -10951,7 +11863,7 @@ export type Database = {
         }[]
       }
       get_dashboard_summary: {
-        Args: { end_date?: string; start_date?: string }
+        Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
           active_drivers: number
           active_vehicles: number
@@ -10969,7 +11881,7 @@ export type Database = {
         }[]
       }
       get_delivery_kpis: {
-        Args: { end_date?: string; start_date?: string }
+        Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
           avg_completion_time_hours: number
           completed_batches: number
@@ -10982,7 +11894,7 @@ export type Database = {
         }[]
       }
       get_driver_costs: {
-        Args: { limit_count?: number }
+        Args: { limit_count?: number; workspace_id: string }
         Returns: {
           cost_per_item: number
           distance_covered: number
@@ -11021,7 +11933,7 @@ export type Database = {
         }[]
       }
       get_driver_kpis: {
-        Args: never
+        Args: { workspace_id: string }
         Returns: {
           active_drivers: number
           avg_fuel_efficiency: number
@@ -11031,7 +11943,7 @@ export type Database = {
         }[]
       }
       get_driver_utilization: {
-        Args: { p_end_date?: string; p_start_date?: string }
+        Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
           avg_deliveries_per_week: number
           avg_items_per_delivery: number
@@ -11081,18 +11993,19 @@ export type Database = {
       }
       get_facility_coverage: {
         Args: {
-          p_end_date?: string
-          p_programme?: string
-          p_start_date?: string
+          end_date?: string
+          p_program?: string
+          start_date?: string
+          workspace_id: string
         }
         Returns: {
           coverage_pct: number
           facilities_not_served: number
           facilities_served: number
+          program: string
           program_coverage_pct: number
           program_facilities_served: number
           program_total_facilities: number
-          programme: string
           total_facilities: number
           unserved_facility_names: string[]
         }[]
@@ -11101,10 +12014,19 @@ export type Database = {
         Args: { p_facility_id: string }
         Returns: number
       }
-      get_fleetops_dispatch_analytics: {
-        Args: { p_end_date?: string; p_start_date?: string }
-        Returns: Json
-      }
+      get_fleetops_dispatch_analytics:
+        | {
+            Args: { p_end_date?: string; p_start_date?: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_end_date?: string
+              p_start_date?: string
+              p_workspace_id: string
+            }
+            Returns: Json
+          }
       get_funding_source_id: { Args: { source_code: string }; Returns: string }
       get_h3_cell_metrics: {
         Args: {
@@ -11148,7 +12070,7 @@ export type Database = {
       }
       get_invitation_by_token: { Args: { p_token: string }; Returns: Json }
       get_low_stock_alerts: {
-        Args: { p_threshold_days?: number }
+        Args: { p_threshold_days?: number; workspace_id: string }
         Returns: {
           current_quantity: number
           days_supply_remaining: number
@@ -11195,53 +12117,68 @@ export type Database = {
           workspace_id: string
         }[]
       }
-      get_packaging_type_distribution: {
-        Args: { p_end_date?: string; p_start_date?: string }
-        Returns: {
-          avg_slot_cost_per_item: number
-          avg_slot_demand_per_requisition: number
-          item_count: number
-          packaging_type: string
-          requisition_count: number
-          total_package_count: number
-          total_quantity: number
-          total_slot_cost: number
-        }[]
-      }
+      get_packaging_type_distribution:
+        | {
+            Args: { p_end_date?: string; p_start_date?: string }
+            Returns: {
+              avg_slot_cost_per_item: number
+              avg_slot_demand_per_requisition: number
+              item_count: number
+              packaging_type: string
+              requisition_count: number
+              total_package_count: number
+              total_quantity: number
+              total_slot_cost: number
+            }[]
+          }
+        | {
+            Args: {
+              p_end_date?: string
+              p_start_date?: string
+              p_workspace_id: string
+            }
+            Returns: {
+              avg_slot_cost_per_item: number
+              avg_slot_demand_per_requisition: number
+              item_count: number
+              packaging_type: string
+              requisition_count: number
+              total_package_count: number
+              total_quantity: number
+              total_slot_cost: number
+            }[]
+          }
       get_program_metrics: {
         Args: { _program_code: string; _workspace_id: string }
         Returns: Json
       }
       get_program_performance: {
-        Args: { p_end_date?: string; p_start_date?: string }
+        Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
+          avg_distance_per_delivery_km: number
           avg_items_per_delivery: number
-          late_deliveries: number
           on_time_deliveries: number
           on_time_rate_pct: number
-          programme: string
+          program: string
           total_deliveries: number
+          total_distance_km: number
           total_facilities_served: number
           total_items_delivered: number
         }[]
       }
-      get_programme_category_id: {
-        Args: { programme_name: string }
-        Returns: string
-      }
       get_route_efficiency: {
-        Args: { p_end_date?: string; p_start_date?: string }
+        Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
           actual_distance_km: number
           actual_duration_min: number
           batch_id: string
           batch_name: string
           distance_variance_pct: number
+          duration_variance_pct: number
           efficiency_rating: string
           estimated_distance_km: number
           estimated_duration_min: number
-          route_date: string
-          time_variance_pct: number
+          vehicle_plate: string
         }[]
       }
       get_session_activity: {
@@ -11253,7 +12190,7 @@ export type Database = {
       }
       get_session_gps_quality: { Args: { p_session_id: string }; Returns: Json }
       get_stock_balance: {
-        Args: { p_product_name?: string }
+        Args: { p_product_name?: string; workspace_id: string }
         Returns: {
           allocated_quantity: number
           available_quantity: number
@@ -11263,7 +12200,7 @@ export type Database = {
         }[]
       }
       get_stock_by_zone: {
-        Args: never
+        Args: { workspace_id: string }
         Returns: {
           facilities_count: number
           low_stock_facilities: number
@@ -11273,7 +12210,11 @@ export type Database = {
         }[]
       }
       get_stock_performance: {
-        Args: { p_end_date?: string; p_start_date?: string }
+        Args: {
+          p_end_date?: string
+          p_start_date?: string
+          workspace_id: string
+        }
         Returns: {
           avg_days_supply: number
           current_stock: number
@@ -11283,7 +12224,7 @@ export type Database = {
         }[]
       }
       get_stock_status: {
-        Args: never
+        Args: { workspace_id: string }
         Returns: {
           low_stock_count: number
           out_of_stock_count: number
@@ -11292,12 +12233,21 @@ export type Database = {
           total_stock_items: number
         }[]
       }
-      get_storefront_requisition_analytics: {
-        Args: { p_end_date?: string; p_start_date?: string }
-        Returns: Json
-      }
+      get_storefront_requisition_analytics:
+        | {
+            Args: { p_end_date?: string; p_start_date?: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_end_date?: string
+              p_start_date?: string
+              p_workspace_id: string
+            }
+            Returns: Json
+          }
       get_top_drivers: {
-        Args: { limit_count?: number; metric?: string }
+        Args: { limit_count?: number; metric?: string; workspace_id: string }
         Returns: {
           completed_batches: number
           driver_id: string
@@ -11309,7 +12259,7 @@ export type Database = {
         }[]
       }
       get_top_vehicles_by_ontime: {
-        Args: { limit_count?: number }
+        Args: { limit_count?: number; workspace_id: string }
         Returns: {
           on_time_batches: number
           on_time_rate: number
@@ -11369,7 +12319,7 @@ export type Database = {
         }[]
       }
       get_vehicle_costs: {
-        Args: { limit_count?: number }
+        Args: { limit_count?: number; workspace_id: string }
         Returns: {
           fuel_consumed_liters: number
           fuel_cost: number
@@ -11380,7 +12330,7 @@ export type Database = {
         }[]
       }
       get_vehicle_kpis: {
-        Args: never
+        Args: { workspace_id: string }
         Returns: {
           active_vehicles: number
           avg_fuel_efficiency: number
@@ -11392,9 +12342,10 @@ export type Database = {
       }
       get_vehicle_payload_utilization: {
         Args: {
-          p_end_date?: string
-          p_start_date?: string
+          end_date?: string
           p_vehicle_id?: string
+          start_date?: string
+          workspace_id: string
         }
         Returns: {
           avg_payload_utilization_pct: number
@@ -11413,7 +12364,7 @@ export type Database = {
         }[]
       }
       get_vehicles_needing_maintenance: {
-        Args: never
+        Args: { workspace_id: string }
         Returns: {
           last_maintenance_date: string
           maintenance_in_progress: number
@@ -11446,19 +12397,6 @@ export type Database = {
         Returns: Json
       }
       get_workspace_role: { Args: { p_workspace_id: string }; Returns: string }
-      get_workspace_tradeoffs: {
-        Args: { p_workspace_id: string }
-        Returns: {
-          estimated_time_saved: number
-          handover_point: unknown
-          id: string
-          initiated_at: string
-          items_count: number
-          receiving_vehicle_ids: string[]
-          source_vehicle_id: string
-          status: string
-        }[]
-      }
       get_zone_summary: {
         Args: { zone_uuid: string }
         Returns: {
@@ -11470,7 +12408,11 @@ export type Database = {
           zone_name: string
         }[]
       }
-      gettransactionid: { Args: never; Returns: unknown }
+      has_role: { Args: { role_name: string }; Returns: boolean }
+      has_workspace_role: {
+        Args: { p_codes: string[]; p_workspace_id: string }
+        Returns: boolean
+      }
       ingest_gps_events: {
         Args: { events: Json }
         Returns: {
@@ -11496,16 +12438,28 @@ export type Database = {
         }
         Returns: string
       }
+      invite_user: {
+        Args: {
+          p_email: string
+          p_personal_message?: string
+          p_role_code?: string
+          p_workspace_id: string
+          p_workspace_role?: string
+        }
+        Returns: Json
+      }
       is_admin: { Args: never; Returns: boolean }
       is_slot_available: {
         Args: { p_batch_id?: string; p_slot_key: string; p_vehicle_id: string }
         Returns: boolean
       }
       is_system_admin: { Args: never; Returns: boolean }
-      is_workspace_admin: {
-        Args: { p_user_id?: string; p_workspace_id: string }
-        Returns: boolean
-      }
+      is_workspace_admin:
+        | { Args: { p_workspace_id: string }; Returns: boolean }
+        | {
+            Args: { p_user_id?: string; p_workspace_id: string }
+            Returns: boolean
+          }
       is_workspace_member: {
         Args: { p_user_id?: string; p_workspace_id: string }
         Returns: boolean
@@ -11526,51 +12480,11 @@ export type Database = {
         }
         Returns: string
       }
-      longtransactionsenabled: { Args: never; Returns: boolean }
+      lookup_driver_email: { Args: { p_identifier: string }; Returns: string }
       mark_requisition_ready_for_dispatch: {
         Args: { p_requisition_id: string }
         Returns: boolean
       }
-      populate_geometry_columns:
-        | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
-        | { Args: { use_typmod?: boolean }; Returns: string }
-      postgis_constraint_dims: {
-        Args: { geomcolumn: string; geomschema: string; geomtable: string }
-        Returns: number
-      }
-      postgis_constraint_srid: {
-        Args: { geomcolumn: string; geomschema: string; geomtable: string }
-        Returns: number
-      }
-      postgis_constraint_type: {
-        Args: { geomcolumn: string; geomschema: string; geomtable: string }
-        Returns: string
-      }
-      postgis_extensions_upgrade: { Args: never; Returns: string }
-      postgis_full_version: { Args: never; Returns: string }
-      postgis_geos_version: { Args: never; Returns: string }
-      postgis_lib_build_date: { Args: never; Returns: string }
-      postgis_lib_revision: { Args: never; Returns: string }
-      postgis_lib_version: { Args: never; Returns: string }
-      postgis_libjson_version: { Args: never; Returns: string }
-      postgis_liblwgeom_version: { Args: never; Returns: string }
-      postgis_libprotobuf_version: { Args: never; Returns: string }
-      postgis_libxml_version: { Args: never; Returns: string }
-      postgis_proj_version: { Args: never; Returns: string }
-      postgis_scripts_build_date: { Args: never; Returns: string }
-      postgis_scripts_installed: { Args: never; Returns: string }
-      postgis_scripts_released: { Args: never; Returns: string }
-      postgis_svn_version: { Args: never; Returns: string }
-      postgis_type_name: {
-        Args: {
-          coord_dimension: number
-          geomname: string
-          use_new_name?: boolean
-        }
-        Returns: string
-      }
-      postgis_version: { Args: never; Returns: string }
-      postgis_wagyu_version: { Args: never; Returns: string }
       receive_transfer: {
         Args: { p_items: Json; p_transfer_id: string }
         Returns: string
@@ -11622,589 +12536,6 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: boolean
       }
-      show_limit: { Args: never; Returns: number }
-      show_trgm: { Args: { "": string }; Returns: string[] }
-      st_3dclosestpoint: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_3ddistance: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      st_3dintersects: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      st_3dlongestline: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_3dmakebox: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_3dmaxdistance: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      st_3dshortestline: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_addpoint: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_angle:
-        | { Args: { line1: unknown; line2: unknown }; Returns: number }
-        | {
-            Args: { pt1: unknown; pt2: unknown; pt3: unknown; pt4?: unknown }
-            Returns: number
-          }
-      st_area:
-        | { Args: { geog: unknown; use_spheroid?: boolean }; Returns: number }
-        | { Args: { "": string }; Returns: number }
-      st_asencodedpolyline: {
-        Args: { geom: unknown; nprecision?: number }
-        Returns: string
-      }
-      st_asewkt: { Args: { "": string }; Returns: string }
-      st_asgeojson:
-        | {
-            Args: { geog: unknown; maxdecimaldigits?: number; options?: number }
-            Returns: string
-          }
-        | {
-            Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
-            Returns: string
-          }
-        | {
-            Args: {
-              geom_column?: string
-              maxdecimaldigits?: number
-              pretty_bool?: boolean
-              r: Record<string, unknown>
-            }
-            Returns: string
-          }
-        | { Args: { "": string }; Returns: string }
-      st_asgml:
-        | {
-            Args: {
-              geog: unknown
-              id?: string
-              maxdecimaldigits?: number
-              nprefix?: string
-              options?: number
-            }
-            Returns: string
-          }
-        | {
-            Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
-            Returns: string
-          }
-        | { Args: { "": string }; Returns: string }
-        | {
-            Args: {
-              geog: unknown
-              id?: string
-              maxdecimaldigits?: number
-              nprefix?: string
-              options?: number
-              version: number
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              geom: unknown
-              id?: string
-              maxdecimaldigits?: number
-              nprefix?: string
-              options?: number
-              version: number
-            }
-            Returns: string
-          }
-      st_askml:
-        | {
-            Args: { geog: unknown; maxdecimaldigits?: number; nprefix?: string }
-            Returns: string
-          }
-        | {
-            Args: { geom: unknown; maxdecimaldigits?: number; nprefix?: string }
-            Returns: string
-          }
-        | { Args: { "": string }; Returns: string }
-      st_aslatlontext: {
-        Args: { geom: unknown; tmpl?: string }
-        Returns: string
-      }
-      st_asmarc21: { Args: { format?: string; geom: unknown }; Returns: string }
-      st_asmvtgeom: {
-        Args: {
-          bounds: unknown
-          buffer?: number
-          clip_geom?: boolean
-          extent?: number
-          geom: unknown
-        }
-        Returns: unknown
-      }
-      st_assvg:
-        | {
-            Args: { geog: unknown; maxdecimaldigits?: number; rel?: number }
-            Returns: string
-          }
-        | {
-            Args: { geom: unknown; maxdecimaldigits?: number; rel?: number }
-            Returns: string
-          }
-        | { Args: { "": string }; Returns: string }
-      st_astext: { Args: { "": string }; Returns: string }
-      st_astwkb:
-        | {
-            Args: {
-              geom: unknown
-              prec?: number
-              prec_m?: number
-              prec_z?: number
-              with_boxes?: boolean
-              with_sizes?: boolean
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              geom: unknown[]
-              ids: number[]
-              prec?: number
-              prec_m?: number
-              prec_z?: number
-              with_boxes?: boolean
-              with_sizes?: boolean
-            }
-            Returns: string
-          }
-      st_asx3d: {
-        Args: { geom: unknown; maxdecimaldigits?: number; options?: number }
-        Returns: string
-      }
-      st_azimuth:
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: number }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      st_boundingdiagonal: {
-        Args: { fits?: boolean; geom: unknown }
-        Returns: unknown
-      }
-      st_buffer:
-        | {
-            Args: { geom: unknown; options?: string; radius: number }
-            Returns: unknown
-          }
-        | {
-            Args: { geom: unknown; quadsegs: number; radius: number }
-            Returns: unknown
-          }
-      st_centroid: { Args: { "": string }; Returns: unknown }
-      st_clipbybox2d: {
-        Args: { box: unknown; geom: unknown }
-        Returns: unknown
-      }
-      st_closestpoint: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_collect: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_concavehull: {
-        Args: {
-          param_allow_holes?: boolean
-          param_geom: unknown
-          param_pctconvex: number
-        }
-        Returns: unknown
-      }
-      st_contains: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      st_containsproperly: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      st_coorddim: { Args: { geometry: unknown }; Returns: number }
-      st_coveredby:
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_covers:
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_crosses: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_curvetoline: {
-        Args: { flags?: number; geom: unknown; tol?: number; toltype?: number }
-        Returns: unknown
-      }
-      st_delaunaytriangles: {
-        Args: { flags?: number; g1: unknown; tolerance?: number }
-        Returns: unknown
-      }
-      st_difference: {
-        Args: { geom1: unknown; geom2: unknown; gridsize?: number }
-        Returns: unknown
-      }
-      st_disjoint: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      st_distance:
-        | {
-            Args: { geog1: unknown; geog2: unknown; use_spheroid?: boolean }
-            Returns: number
-          }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-      st_distancesphere:
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-        | {
-            Args: { geom1: unknown; geom2: unknown; radius: number }
-            Returns: number
-          }
-      st_distancespheroid: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      st_dwithin: {
-        Args: {
-          geog1: unknown
-          geog2: unknown
-          tolerance: number
-          use_spheroid?: boolean
-        }
-        Returns: boolean
-      }
-      st_equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_expand:
-        | { Args: { box: unknown; dx: number; dy: number }; Returns: unknown }
-        | {
-            Args: { box: unknown; dx: number; dy: number; dz?: number }
-            Returns: unknown
-          }
-        | {
-            Args: {
-              dm?: number
-              dx: number
-              dy: number
-              dz?: number
-              geom: unknown
-            }
-            Returns: unknown
-          }
-      st_force3d: { Args: { geom: unknown; zvalue?: number }; Returns: unknown }
-      st_force3dm: {
-        Args: { geom: unknown; mvalue?: number }
-        Returns: unknown
-      }
-      st_force3dz: {
-        Args: { geom: unknown; zvalue?: number }
-        Returns: unknown
-      }
-      st_force4d: {
-        Args: { geom: unknown; mvalue?: number; zvalue?: number }
-        Returns: unknown
-      }
-      st_generatepoints:
-        | { Args: { area: unknown; npoints: number }; Returns: unknown }
-        | {
-            Args: { area: unknown; npoints: number; seed: number }
-            Returns: unknown
-          }
-      st_geogfromtext: { Args: { "": string }; Returns: unknown }
-      st_geographyfromtext: { Args: { "": string }; Returns: unknown }
-      st_geohash:
-        | { Args: { geog: unknown; maxchars?: number }; Returns: string }
-        | { Args: { geom: unknown; maxchars?: number }; Returns: string }
-      st_geomcollfromtext: { Args: { "": string }; Returns: unknown }
-      st_geometricmedian: {
-        Args: {
-          fail_if_not_converged?: boolean
-          g: unknown
-          max_iter?: number
-          tolerance?: number
-        }
-        Returns: unknown
-      }
-      st_geometryfromtext: { Args: { "": string }; Returns: unknown }
-      st_geomfromewkt: { Args: { "": string }; Returns: unknown }
-      st_geomfromgeojson:
-        | { Args: { "": Json }; Returns: unknown }
-        | { Args: { "": Json }; Returns: unknown }
-        | { Args: { "": string }; Returns: unknown }
-      st_geomfromgml: { Args: { "": string }; Returns: unknown }
-      st_geomfromkml: { Args: { "": string }; Returns: unknown }
-      st_geomfrommarc21: { Args: { marc21xml: string }; Returns: unknown }
-      st_geomfromtext: { Args: { "": string }; Returns: unknown }
-      st_gmltosql: { Args: { "": string }; Returns: unknown }
-      st_hasarc: { Args: { geometry: unknown }; Returns: boolean }
-      st_hausdorffdistance: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      st_hexagon: {
-        Args: { cell_i: number; cell_j: number; origin?: unknown; size: number }
-        Returns: unknown
-      }
-      st_hexagongrid: {
-        Args: { bounds: unknown; size: number }
-        Returns: Record<string, unknown>[]
-      }
-      st_interpolatepoint: {
-        Args: { line: unknown; point: unknown }
-        Returns: number
-      }
-      st_intersection: {
-        Args: { geom1: unknown; geom2: unknown; gridsize?: number }
-        Returns: unknown
-      }
-      st_intersects:
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_isvaliddetail: {
-        Args: { flags?: number; geom: unknown }
-        Returns: Database["public"]["CompositeTypes"]["valid_detail"]
-        SetofOptions: {
-          from: "*"
-          to: "valid_detail"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      st_length:
-        | { Args: { geog: unknown; use_spheroid?: boolean }; Returns: number }
-        | { Args: { "": string }; Returns: number }
-      st_letters: { Args: { font?: Json; letters: string }; Returns: unknown }
-      st_linecrossingdirection: {
-        Args: { line1: unknown; line2: unknown }
-        Returns: number
-      }
-      st_linefromencodedpolyline: {
-        Args: { nprecision?: number; txtin: string }
-        Returns: unknown
-      }
-      st_linefromtext: { Args: { "": string }; Returns: unknown }
-      st_linelocatepoint: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      st_linetocurve: { Args: { geometry: unknown }; Returns: unknown }
-      st_locatealong: {
-        Args: { geometry: unknown; leftrightoffset?: number; measure: number }
-        Returns: unknown
-      }
-      st_locatebetween: {
-        Args: {
-          frommeasure: number
-          geometry: unknown
-          leftrightoffset?: number
-          tomeasure: number
-        }
-        Returns: unknown
-      }
-      st_locatebetweenelevations: {
-        Args: { fromelevation: number; geometry: unknown; toelevation: number }
-        Returns: unknown
-      }
-      st_longestline: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_makebox2d: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_makeline: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_makevalid: {
-        Args: { geom: unknown; params: string }
-        Returns: unknown
-      }
-      st_maxdistance: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: number
-      }
-      st_minimumboundingcircle: {
-        Args: { inputgeom: unknown; segs_per_quarter?: number }
-        Returns: unknown
-      }
-      st_mlinefromtext: { Args: { "": string }; Returns: unknown }
-      st_mpointfromtext: { Args: { "": string }; Returns: unknown }
-      st_mpolyfromtext: { Args: { "": string }; Returns: unknown }
-      st_multilinestringfromtext: { Args: { "": string }; Returns: unknown }
-      st_multipointfromtext: { Args: { "": string }; Returns: unknown }
-      st_multipolygonfromtext: { Args: { "": string }; Returns: unknown }
-      st_node: { Args: { g: unknown }; Returns: unknown }
-      st_normalize: { Args: { geom: unknown }; Returns: unknown }
-      st_offsetcurve: {
-        Args: { distance: number; line: unknown; params?: string }
-        Returns: unknown
-      }
-      st_orderingequals: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      st_overlaps: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: boolean
-      }
-      st_perimeter: {
-        Args: { geog: unknown; use_spheroid?: boolean }
-        Returns: number
-      }
-      st_pointfromtext: { Args: { "": string }; Returns: unknown }
-      st_pointm: {
-        Args: {
-          mcoordinate: number
-          srid?: number
-          xcoordinate: number
-          ycoordinate: number
-        }
-        Returns: unknown
-      }
-      st_pointz: {
-        Args: {
-          srid?: number
-          xcoordinate: number
-          ycoordinate: number
-          zcoordinate: number
-        }
-        Returns: unknown
-      }
-      st_pointzm: {
-        Args: {
-          mcoordinate: number
-          srid?: number
-          xcoordinate: number
-          ycoordinate: number
-          zcoordinate: number
-        }
-        Returns: unknown
-      }
-      st_polyfromtext: { Args: { "": string }; Returns: unknown }
-      st_polygonfromtext: { Args: { "": string }; Returns: unknown }
-      st_project: {
-        Args: { azimuth: number; distance: number; geog: unknown }
-        Returns: unknown
-      }
-      st_quantizecoordinates: {
-        Args: {
-          g: unknown
-          prec_m?: number
-          prec_x: number
-          prec_y?: number
-          prec_z?: number
-        }
-        Returns: unknown
-      }
-      st_reduceprecision: {
-        Args: { geom: unknown; gridsize: number }
-        Returns: unknown
-      }
-      st_relate: { Args: { geom1: unknown; geom2: unknown }; Returns: string }
-      st_removerepeatedpoints: {
-        Args: { geom: unknown; tolerance?: number }
-        Returns: unknown
-      }
-      st_segmentize: {
-        Args: { geog: unknown; max_segment_length: number }
-        Returns: unknown
-      }
-      st_setsrid:
-        | { Args: { geog: unknown; srid: number }; Returns: unknown }
-        | { Args: { geom: unknown; srid: number }; Returns: unknown }
-      st_sharedpaths: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_shortestline: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_simplifypolygonhull: {
-        Args: { geom: unknown; is_outer?: boolean; vertex_fraction: number }
-        Returns: unknown
-      }
-      st_split: { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-      st_square: {
-        Args: { cell_i: number; cell_j: number; origin?: unknown; size: number }
-        Returns: unknown
-      }
-      st_squaregrid: {
-        Args: { bounds: unknown; size: number }
-        Returns: Record<string, unknown>[]
-      }
-      st_srid:
-        | { Args: { geog: unknown }; Returns: number }
-        | { Args: { geom: unknown }; Returns: number }
-      st_subdivide: {
-        Args: { geom: unknown; gridsize?: number; maxvertices?: number }
-        Returns: unknown[]
-      }
-      st_swapordinates: {
-        Args: { geom: unknown; ords: unknown }
-        Returns: unknown
-      }
-      st_symdifference: {
-        Args: { geom1: unknown; geom2: unknown; gridsize?: number }
-        Returns: unknown
-      }
-      st_symmetricdifference: {
-        Args: { geom1: unknown; geom2: unknown }
-        Returns: unknown
-      }
-      st_tileenvelope: {
-        Args: {
-          bounds?: unknown
-          margin?: number
-          x: number
-          y: number
-          zoom: number
-        }
-        Returns: unknown
-      }
-      st_touches: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_transform:
-        | {
-            Args: { from_proj: string; geom: unknown; to_proj: string }
-            Returns: unknown
-          }
-        | {
-            Args: { from_proj: string; geom: unknown; to_srid: number }
-            Returns: unknown
-          }
-        | { Args: { geom: unknown; to_proj: string }; Returns: unknown }
-      st_triangulatepolygon: { Args: { g1: unknown }; Returns: unknown }
-      st_union:
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
-        | {
-            Args: { geom1: unknown; geom2: unknown; gridsize: number }
-            Returns: unknown
-          }
-      st_voronoilines: {
-        Args: { extend_to?: unknown; g1: unknown; tolerance?: number }
-        Returns: unknown
-      }
-      st_voronoipolygons: {
-        Args: { extend_to?: unknown; g1: unknown; tolerance?: number }
-        Returns: unknown
-      }
-      st_within: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      st_wkbtosql: { Args: { wkb: string }; Returns: unknown }
-      st_wkttosql: { Args: { "": string }; Returns: unknown }
-      st_wrapx: {
-        Args: { geom: unknown; move: number; wrap: number }
-        Returns: unknown
-      }
       start_dispatch: { Args: { p_batch_id: string }; Returns: boolean }
       start_driver_session: {
         Args: {
@@ -12239,8 +12570,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      unaccent: { Args: { "": string }; Returns: string }
-      unlockrows: { Args: { "": string }; Returns: number }
+      unassign_lga_from_zone: {
+        Args: { p_lga_id: string; p_zone_id: string }
+        Returns: undefined
+      }
       update_member_role_v2: {
         Args: {
           p_member_user_id: string
@@ -12263,25 +12596,37 @@ export type Database = {
         }
         Returns: Json
       }
-      update_workspace_general_settings: {
-        Args: {
-          p_name: string
-          p_org_type?: string
-          p_settings?: Json
-          p_workspace_id: string
-        }
-        Returns: undefined
-      }
-      updategeometrysrid: {
-        Args: {
-          catalogn_name: string
-          column_name: string
-          new_srid_in: number
-          schema_name: string
-          table_name: string
-        }
-        Returns: string
-      }
+      update_workspace_general_settings:
+        | {
+            Args: {
+              p_name: string
+              p_org_type?: string
+              p_settings?: Json
+              p_workspace_id: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              p_name: string
+              p_org_name?: string
+              p_org_type?: string
+              p_settings?: Json
+              p_workspace_id: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              p_name: string
+              p_org_name?: string
+              p_org_type?: string
+              p_settings?: Json
+              p_slug?: string
+              p_workspace_id: string
+            }
+            Returns: undefined
+          }
       user_has_role: {
         Args: { p_role: string; p_user_id: string }
         Returns: boolean
@@ -12395,15 +12740,7 @@ export type Database = {
       warehouse_type: "central" | "zonal" | "regional"
     }
     CompositeTypes: {
-      geometry_dump: {
-        path: number[] | null
-        geom: unknown
-      }
-      valid_detail: {
-        valid: boolean | null
-        reason: string | null
-        location: unknown
-      }
+      [_ in never]: never
     }
   }
 }

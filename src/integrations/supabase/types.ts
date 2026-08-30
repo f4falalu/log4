@@ -318,6 +318,7 @@ export type Database = {
           correlation_id: string | null
           created_at: string | null
           current_stop_index: number | null
+          cycle_id: string | null
           dispatch_node_id: string | null
           driver_id: string | null
           driver_status: Database["public"]["Enums"]["driver_status"] | null
@@ -335,10 +336,12 @@ export type Database = {
           notes: string | null
           optimized_route: Json
           payload_utilization_pct: number | null
+          plan_id: string | null
           planning_window_end: string | null
           planning_window_start: string | null
           pre_batch_id: string | null
           priority: Database["public"]["Enums"]["delivery_priority"]
+          program_ids: string[]
           route_constraints: Json | null
           route_fallback_used: boolean | null
           route_optimization_method: string | null
@@ -366,6 +369,7 @@ export type Database = {
           correlation_id?: string | null
           created_at?: string | null
           current_stop_index?: number | null
+          cycle_id?: string | null
           dispatch_node_id?: string | null
           driver_id?: string | null
           driver_status?: Database["public"]["Enums"]["driver_status"] | null
@@ -383,10 +387,12 @@ export type Database = {
           notes?: string | null
           optimized_route: Json
           payload_utilization_pct?: number | null
+          plan_id?: string | null
           planning_window_end?: string | null
           planning_window_start?: string | null
           pre_batch_id?: string | null
           priority?: Database["public"]["Enums"]["delivery_priority"]
+          program_ids?: string[]
           route_constraints?: Json | null
           route_fallback_used?: boolean | null
           route_optimization_method?: string | null
@@ -414,6 +420,7 @@ export type Database = {
           correlation_id?: string | null
           created_at?: string | null
           current_stop_index?: number | null
+          cycle_id?: string | null
           dispatch_node_id?: string | null
           driver_id?: string | null
           driver_status?: Database["public"]["Enums"]["driver_status"] | null
@@ -431,10 +438,12 @@ export type Database = {
           notes?: string | null
           optimized_route?: Json
           payload_utilization_pct?: number | null
+          plan_id?: string | null
           planning_window_end?: string | null
           planning_window_start?: string | null
           pre_batch_id?: string | null
           priority?: Database["public"]["Enums"]["delivery_priority"]
+          program_ids?: string[]
           route_constraints?: Json | null
           route_fallback_used?: boolean | null
           route_optimization_method?: string | null
@@ -457,6 +466,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "delivery_batches_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "delivery_batches_dispatch_node_id_fkey"
             columns: ["dispatch_node_id"]
             isOneToOne: false
@@ -468,6 +484,13 @@ export type Database = {
             columns: ["driver_id"]
             isOneToOne: false
             referencedRelation: "drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_batches_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "integrated_delivery_plans"
             referencedColumns: ["id"]
           },
           {
@@ -535,6 +558,56 @@ export type Database = {
           },
           {
             foreignKeyName: "delivery_batches_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      delivery_cycles: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          cutoff_at: string | null
+          cycle_end: string
+          cycle_start: string
+          id: string
+          name: string
+          notes: string | null
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          cutoff_at?: string | null
+          cycle_end: string
+          cycle_start: string
+          id?: string
+          name: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          cutoff_at?: string | null
+          cycle_end?: string
+          cycle_start?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_cycles_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -629,6 +702,116 @@ export type Database = {
           },
           {
             foreignKeyName: "delivery_logs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      delivery_requirements: {
+        Row: {
+          created_at: string
+          cycle_id: string
+          due_by: string | null
+          facility_id: string
+          id: string
+          packages: number
+          priority_tier: string | null
+          program_id: string | null
+          requires_cold_chain: boolean
+          slot_demand: number
+          source_invoice_id: string | null
+          source_requisition_id: string | null
+          status: string
+          updated_at: string
+          volume_m3: number
+          weight_kg: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          cycle_id: string
+          due_by?: string | null
+          facility_id: string
+          id?: string
+          packages?: number
+          priority_tier?: string | null
+          program_id?: string | null
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          source_invoice_id?: string | null
+          source_requisition_id?: string | null
+          status?: string
+          updated_at?: string
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          cycle_id?: string
+          due_by?: string | null
+          facility_id?: string
+          id?: string
+          packages?: number
+          priority_tier?: string | null
+          program_id?: string | null
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          source_invoice_id?: string | null
+          source_requisition_id?: string | null
+          status?: string
+          updated_at?: string
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_requirements_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "zone_facility_hierarchy"
+            referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_source_invoice_id_fkey"
+            columns: ["source_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_source_requisition_id_fkey"
+            columns: ["source_requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "delivery_requirements_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
@@ -1619,9 +1802,9 @@ export type Database = {
           pcr_service: boolean | null
           phone: string | null
           phone_pharmacy: string | null
-          programme: string | null
-          programme_category_id: string | null
-          programmes: string[] | null
+          program: string | null
+          program_id: string | null
+          programs: string[] | null
           service_zone: string | null
           state: string | null
           storage_capacity: number | null
@@ -1663,9 +1846,9 @@ export type Database = {
           pcr_service?: boolean | null
           phone?: string | null
           phone_pharmacy?: string | null
-          programme?: string | null
-          programme_category_id?: string | null
-          programmes?: string[] | null
+          program?: string | null
+          program_id?: string | null
+          programs?: string[] | null
           service_zone?: string | null
           state?: string | null
           storage_capacity?: number | null
@@ -1707,9 +1890,9 @@ export type Database = {
           pcr_service?: boolean | null
           phone?: string | null
           phone_pharmacy?: string | null
-          programme?: string | null
-          programme_category_id?: string | null
-          programmes?: string[] | null
+          program?: string | null
+          program_id?: string | null
+          programs?: string[] | null
           service_zone?: string | null
           state?: string | null
           storage_capacity?: number | null
@@ -1752,10 +1935,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "facilities_programme_category_id_fkey"
-            columns: ["programme_category_id"]
+            foreignKeyName: "facilities_program_id_fkey"
+            columns: ["program_id"]
             isOneToOne: false
-            referencedRelation: "programme_categories"
+            referencedRelation: "programs"
             referencedColumns: ["id"]
           },
           {
@@ -2531,6 +2714,208 @@ export type Database = {
           },
         ]
       }
+      integrated_delivery_plans: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          cycle_id: string
+          engine_version: string
+          id: string
+          input_hash: string | null
+          metrics: Json
+          status: string
+          updated_at: string
+          warnings: string[]
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          cycle_id: string
+          engine_version: string
+          id?: string
+          input_hash?: string | null
+          metrics?: Json
+          status?: string
+          updated_at?: string
+          warnings?: string[]
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string
+          engine_version?: string
+          id?: string
+          input_hash?: string | null
+          metrics?: Json
+          status?: string
+          updated_at?: string
+          warnings?: string[]
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integrated_delivery_plans_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integrated_delivery_plans_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integrated_stops: {
+        Row: {
+          created_at: string
+          facility_id: string
+          id: string
+          is_multi_program: boolean | null
+          packages: number
+          plan_id: string
+          program_ids: string[]
+          requirement_ids: string[]
+          requires_cold_chain: boolean
+          slot_demand: number
+          volume_m3: number
+          weight_kg: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          facility_id: string
+          id?: string
+          is_multi_program?: boolean | null
+          packages?: number
+          plan_id: string
+          program_ids?: string[]
+          requirement_ids?: string[]
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          facility_id?: string
+          id?: string
+          is_multi_program?: boolean | null
+          packages?: number
+          plan_id?: string
+          program_ids?: string[]
+          requirement_ids?: string[]
+          requires_cold_chain?: boolean
+          slot_demand?: number
+          volume_m3?: number
+          weight_kg?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integrated_stops_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integrated_stops_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "zone_facility_hierarchy"
+            referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "integrated_stops_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "integrated_delivery_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integrated_stops_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integration_exceptions: {
+        Row: {
+          created_at: string
+          detail: Json
+          facility_id: string
+          id: string
+          plan_id: string
+          program_ids: string[]
+          reason: string
+          recommended_action: string | null
+          requirement_ids: string[]
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          detail?: Json
+          facility_id: string
+          id?: string
+          plan_id: string
+          program_ids?: string[]
+          reason: string
+          recommended_action?: string | null
+          requirement_ids?: string[]
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: Json
+          facility_id?: string
+          id?: string
+          plan_id?: string
+          program_ids?: string[]
+          reason?: string
+          recommended_action?: string | null
+          requirement_ids?: string[]
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_exceptions_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "facilities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_exceptions_facility_id_fkey"
+            columns: ["facility_id"]
+            isOneToOne: false
+            referencedRelation: "zone_facility_hierarchy"
+            referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "integration_exceptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "integrated_delivery_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_exceptions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_transfer_items: {
         Row: {
           created_at: string
@@ -2760,6 +3145,7 @@ export type Database = {
           notes: string | null
           packaging_required: boolean | null
           program: string | null
+          program_id: string | null
           ref_number: string | null
           requisition_id: string | null
           status: string | null
@@ -2779,6 +3165,7 @@ export type Database = {
           notes?: string | null
           packaging_required?: boolean | null
           program?: string | null
+          program_id?: string | null
           ref_number?: string | null
           requisition_id?: string | null
           status?: string | null
@@ -2798,6 +3185,7 @@ export type Database = {
           notes?: string | null
           packaging_required?: boolean | null
           program?: string | null
+          program_id?: string | null
           ref_number?: string | null
           requisition_id?: string | null
           status?: string | null
@@ -2822,6 +3210,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "zone_facility_hierarchy"
             referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "invoices_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "invoices_requisition_id_fkey"
@@ -2858,6 +3253,7 @@ export type Database = {
           lot_number: string | null
           mfg_date: string | null
           program: string | null
+          program_id: string | null
           serial_number: string
           stock_on_hand: number | null
           store_address: string | null
@@ -2880,6 +3276,7 @@ export type Database = {
           lot_number?: string | null
           mfg_date?: string | null
           program?: string | null
+          program_id?: string | null
           serial_number: string
           stock_on_hand?: number | null
           store_address?: string | null
@@ -2902,6 +3299,7 @@ export type Database = {
           lot_number?: string | null
           mfg_date?: string | null
           program?: string | null
+          program_id?: string | null
           serial_number?: string
           stock_on_hand?: number | null
           store_address?: string | null
@@ -2914,6 +3312,13 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "items_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "items_warehouse_id_fkey"
             columns: ["warehouse_id"]
@@ -3676,13 +4081,25 @@ export type Database = {
           custom_height_cm: number | null
           custom_length_cm: number | null
           custom_width_cm: number | null
+          description: string | null
           facility_id: string | null
           id: string
+          invoice_id: string | null
+          invoice_line_item_id: string | null
+          item_id: string | null
           payload_id: string | null
+          program_id: string | null
           quantity: number | null
+          requisition_id: string | null
+          requisition_item_id: string | null
+          slot_demand: number | null
+          source: string | null
           status: string | null
+          temperature_required: boolean
+          unit_pack: string | null
           volume_m3: number | null
           weight_kg: number | null
+          workspace_id: string | null
         }
         Insert: {
           batch_id?: string | null
@@ -3691,13 +4108,25 @@ export type Database = {
           custom_height_cm?: number | null
           custom_length_cm?: number | null
           custom_width_cm?: number | null
+          description?: string | null
           facility_id?: string | null
           id?: string
+          invoice_id?: string | null
+          invoice_line_item_id?: string | null
+          item_id?: string | null
           payload_id?: string | null
+          program_id?: string | null
           quantity?: number | null
+          requisition_id?: string | null
+          requisition_item_id?: string | null
+          slot_demand?: number | null
+          source?: string | null
           status?: string | null
+          temperature_required?: boolean
+          unit_pack?: string | null
           volume_m3?: number | null
           weight_kg?: number | null
+          workspace_id?: string | null
         }
         Update: {
           batch_id?: string | null
@@ -3706,13 +4135,25 @@ export type Database = {
           custom_height_cm?: number | null
           custom_length_cm?: number | null
           custom_width_cm?: number | null
+          description?: string | null
           facility_id?: string | null
           id?: string
+          invoice_id?: string | null
+          invoice_line_item_id?: string | null
+          item_id?: string | null
           payload_id?: string | null
+          program_id?: string | null
           quantity?: number | null
+          requisition_id?: string | null
+          requisition_item_id?: string | null
+          slot_demand?: number | null
+          source?: string | null
           status?: string | null
+          temperature_required?: boolean
+          unit_pack?: string | null
           volume_m3?: number | null
           weight_kg?: number | null
+          workspace_id?: string | null
         }
         Relationships: [
           {
@@ -3737,10 +4178,59 @@ export type Database = {
             referencedColumns: ["facility_id"]
           },
           {
+            foreignKeyName: "payload_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_invoice_line_item_id_fkey"
+            columns: ["invoice_line_item_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_line_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "payload_items_payload_id_fkey"
             columns: ["payload_id"]
             isOneToOne: false
             referencedRelation: "payloads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_requisition_item_id_fkey"
+            columns: ["requisition_item_id"]
+            isOneToOne: false
+            referencedRelation: "requisition_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payload_items_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
         ]
@@ -4023,39 +4513,6 @@ export type Database = {
         }
         Relationships: []
       }
-      programme_categories: {
-        Row: {
-          code: string
-          created_at: string | null
-          description: string | null
-          id: string
-          is_active: boolean | null
-          metadata: Json | null
-          name: string
-          updated_at: string | null
-        }
-        Insert: {
-          code: string
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          is_active?: boolean | null
-          metadata?: Json | null
-          name: string
-          updated_at?: string | null
-        }
-        Update: {
-          code?: string
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          is_active?: boolean | null
-          metadata?: Json | null
-          name?: string
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
       programs: {
         Row: {
           code: string
@@ -4221,7 +4678,10 @@ export type Database = {
           created_at: string
           handling_instructions: string | null
           id: string
+          item_id: string | null
           item_name: string
+          match_confidence: number | null
+          match_source: string | null
           qty_issued: number | null
           qty_received: number | null
           qty_returned: number | null
@@ -4238,7 +4698,10 @@ export type Database = {
           created_at?: string
           handling_instructions?: string | null
           id?: string
+          item_id?: string | null
           item_name: string
+          match_confidence?: number | null
+          match_source?: string | null
           qty_issued?: number | null
           qty_received?: number | null
           qty_returned?: number | null
@@ -4255,7 +4718,10 @@ export type Database = {
           created_at?: string
           handling_instructions?: string | null
           id?: string
+          item_id?: string | null
           item_name?: string
+          match_confidence?: number | null
+          match_source?: string | null
           qty_issued?: number | null
           qty_received?: number | null
           qty_returned?: number | null
@@ -4268,7 +4734,22 @@ export type Database = {
           volume_m3?: number | null
           weight_kg?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "requisition_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requisition_items_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       requisition_packaging: {
         Row: {
@@ -4390,6 +4871,7 @@ export type Database = {
           assigned_to_batch_at: string | null
           batch_id: string | null
           created_at: string
+          cycle_id: string | null
           delivered_at: string | null
           facility_id: string
           facility_incharge: string | null
@@ -4402,6 +4884,7 @@ export type Database = {
           pharmacy_incharge: string | null
           priority: string
           program: string | null
+          program_id: string | null
           purpose: string | null
           ready_for_dispatch_at: string | null
           received_from: string | null
@@ -4422,6 +4905,7 @@ export type Database = {
           assigned_to_batch_at?: string | null
           batch_id?: string | null
           created_at?: string
+          cycle_id?: string | null
           delivered_at?: string | null
           facility_id: string
           facility_incharge?: string | null
@@ -4434,6 +4918,7 @@ export type Database = {
           pharmacy_incharge?: string | null
           priority?: string
           program?: string | null
+          program_id?: string | null
           purpose?: string | null
           ready_for_dispatch_at?: string | null
           received_from?: string | null
@@ -4454,6 +4939,7 @@ export type Database = {
           assigned_to_batch_at?: string | null
           batch_id?: string | null
           created_at?: string
+          cycle_id?: string | null
           delivered_at?: string | null
           facility_id?: string
           facility_incharge?: string | null
@@ -4466,6 +4952,7 @@ export type Database = {
           pharmacy_incharge?: string | null
           priority?: string
           program?: string | null
+          program_id?: string | null
           purpose?: string | null
           ready_for_dispatch_at?: string | null
           received_from?: string | null
@@ -4489,6 +4976,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "requisitions_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "requisitions_facility_id_fkey"
             columns: ["facility_id"]
             isOneToOne: false
@@ -4501,6 +4995,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "zone_facility_hierarchy"
             referencedColumns: ["facility_id"]
+          },
+          {
+            foreignKeyName: "requisitions_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "requisitions_warehouse_id_fkey"
@@ -4918,6 +5419,108 @@ export type Database = {
           },
         ]
       }
+      scenario_assumptions: {
+        Row: {
+          created_at: string
+          id: string
+          key: string
+          scenario_id: string
+          scope: string
+          scope_id: string | null
+          source: string
+          unit: string | null
+          value: number | null
+          value_text: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key: string
+          scenario_id: string
+          scope?: string
+          scope_id?: string | null
+          source?: string
+          unit?: string | null
+          value?: number | null
+          value_text?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key?: string
+          scenario_id?: string
+          scope?: string
+          scope_id?: string | null
+          source?: string
+          unit?: string | null
+          value?: number | null
+          value_text?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenario_assumptions_scenario_id_fkey"
+            columns: ["scenario_id"]
+            isOneToOne: false
+            referencedRelation: "simulation_scenarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scenario_assumptions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scenario_policy_overrides: {
+        Row: {
+          created_at: string
+          id: string
+          inherited: boolean
+          policy_key: string
+          scenario_id: string
+          value: Json
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          inherited?: boolean
+          policy_key: string
+          scenario_id: string
+          value: Json
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inherited?: boolean
+          policy_key?: string
+          scenario_id?: string
+          value?: Json
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenario_policy_overrides_scenario_id_fkey"
+            columns: ["scenario_id"]
+            isOneToOne: false
+            referencedRelation: "simulation_scenarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scenario_policy_overrides_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       schedule_templates: {
         Row: {
           active: boolean | null
@@ -5219,6 +5822,7 @@ export type Database = {
           converted_batch_id: string | null
           created_at: string
           created_by: string | null
+          cycle_id: string | null
           facility_order: string[]
           facility_packaging: Json | null
           facility_requisition_map: Json
@@ -5245,6 +5849,7 @@ export type Database = {
           converted_batch_id?: string | null
           created_at?: string
           created_by?: string | null
+          cycle_id?: string | null
           facility_order?: string[]
           facility_packaging?: Json | null
           facility_requisition_map?: Json
@@ -5271,6 +5876,7 @@ export type Database = {
           converted_batch_id?: string | null
           created_at?: string
           created_by?: string | null
+          cycle_id?: string | null
           facility_order?: string[]
           facility_packaging?: Json | null
           facility_requisition_map?: Json
@@ -5298,6 +5904,13 @@ export type Database = {
             columns: ["converted_batch_id"]
             isOneToOne: false
             referencedRelation: "delivery_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scheduler_pre_batches_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "delivery_cycles"
             referencedColumns: ["id"]
           },
           {
@@ -5648,6 +6261,128 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: []
+      }
+      simulation_runs: {
+        Row: {
+          duration_ms: number | null
+          id: string
+          input_hash: string
+          metrics: Json | null
+          result: Json | null
+          run_at: string
+          run_by: string | null
+          scenario_id: string
+          simulation_version: string
+          status: string
+          warnings: Json
+          workspace_id: string
+        }
+        Insert: {
+          duration_ms?: number | null
+          id?: string
+          input_hash: string
+          metrics?: Json | null
+          result?: Json | null
+          run_at?: string
+          run_by?: string | null
+          scenario_id: string
+          simulation_version?: string
+          status?: string
+          warnings?: Json
+          workspace_id: string
+        }
+        Update: {
+          duration_ms?: number | null
+          id?: string
+          input_hash?: string
+          metrics?: Json | null
+          result?: Json | null
+          run_at?: string
+          run_by?: string | null
+          scenario_id?: string
+          simulation_version?: string
+          status?: string
+          warnings?: Json
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "simulation_runs_scenario_id_fkey"
+            columns: ["scenario_id"]
+            isOneToOne: false
+            referencedRelation: "simulation_scenarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "simulation_runs_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      simulation_scenarios: {
+        Row: {
+          baseline_date: string | null
+          baseline_snapshot: Json | null
+          baseline_source: string
+          cost_model: Json
+          created_at: string
+          created_by: string | null
+          description: string | null
+          horizon_end: string | null
+          horizon_start: string | null
+          id: string
+          name: string
+          simulation_version: string
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          baseline_date?: string | null
+          baseline_snapshot?: Json | null
+          baseline_source?: string
+          cost_model?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          horizon_end?: string | null
+          horizon_start?: string | null
+          id?: string
+          name: string
+          simulation_version?: string
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          baseline_date?: string | null
+          baseline_snapshot?: Json | null
+          baseline_source?: string
+          cost_model?: Json
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          horizon_end?: string | null
+          horizon_start?: string | null
+          id?: string
+          name?: string
+          simulation_version?: string
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "simulation_scenarios_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       slot_assignments: {
         Row: {
@@ -7203,6 +7938,7 @@ export type Database = {
           gross_vehicle_weight_kg: number | null
           gross_weight_kg: number | null
           height_cm: number | null
+          home_warehouse_id: string | null
           id: string
           insurance_expiry: string | null
           insurance_policy_number: string | null
@@ -7238,6 +7974,9 @@ export type Database = {
           tiered_config: Json | null
           total_maintenance_cost: number | null
           total_slots: number | null
+          tracker_capabilities: string[]
+          tracker_protocol: string | null
+          tracker_sim_number: string | null
           transmission: string | null
           type: string
           updated_at: string | null
@@ -7284,6 +8023,7 @@ export type Database = {
           gross_vehicle_weight_kg?: number | null
           gross_weight_kg?: number | null
           height_cm?: number | null
+          home_warehouse_id?: string | null
           id?: string
           insurance_expiry?: string | null
           insurance_policy_number?: string | null
@@ -7319,6 +8059,9 @@ export type Database = {
           tiered_config?: Json | null
           total_maintenance_cost?: number | null
           total_slots?: number | null
+          tracker_capabilities?: string[]
+          tracker_protocol?: string | null
+          tracker_sim_number?: string | null
           transmission?: string | null
           type: string
           updated_at?: string | null
@@ -7365,6 +8108,7 @@ export type Database = {
           gross_vehicle_weight_kg?: number | null
           gross_weight_kg?: number | null
           height_cm?: number | null
+          home_warehouse_id?: string | null
           id?: string
           insurance_expiry?: string | null
           insurance_policy_number?: string | null
@@ -7400,6 +8144,9 @@ export type Database = {
           tiered_config?: Json | null
           total_maintenance_cost?: number | null
           total_slots?: number | null
+          tracker_capabilities?: string[]
+          tracker_protocol?: string | null
+          tracker_sim_number?: string | null
           transmission?: string | null
           type?: string
           updated_at?: string | null
@@ -7456,6 +8203,13 @@ export type Database = {
             columns: ["fleet_id"]
             isOneToOne: false
             referencedRelation: "fleets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicles_home_warehouse_id_fkey"
+            columns: ["home_warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
             referencedColumns: ["id"]
           },
           {
@@ -9211,6 +9965,7 @@ export type Database = {
           onboarding_completed_at: string | null
           onboarding_current_step: string | null
           operating_model: string | null
+          operating_template: string | null
           org_name: string | null
           org_status: Database["public"]["Enums"]["org_status"]
           org_type: string | null
@@ -9237,6 +9992,7 @@ export type Database = {
           onboarding_completed_at?: string | null
           onboarding_current_step?: string | null
           operating_model?: string | null
+          operating_template?: string | null
           org_name?: string | null
           org_status?: Database["public"]["Enums"]["org_status"]
           org_type?: string | null
@@ -9263,6 +10019,7 @@ export type Database = {
           onboarding_completed_at?: string | null
           onboarding_current_step?: string | null
           operating_model?: string | null
+          operating_template?: string | null
           org_name?: string | null
           org_status?: Database["public"]["Enums"]["org_status"]
           org_type?: string | null
@@ -9599,6 +10356,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      ilmd_pending_demand_v: {
+        Row: {
+          facility_id: string | null
+          packages: number | null
+          priority_tier: string | null
+          program_id: string | null
+          program_name: string | null
+          requires_cold_chain: boolean | null
+          slot_demand: number | null
+          source_invoice_id: string | null
+          source_requisition_id: string | null
+          submitted_at: string | null
+          volume_m3: number | null
+          weight_kg: number | null
+          workspace_id: string | null
+        }
+        Relationships: []
       }
       pending_invitations_view: {
         Row: {
@@ -10871,6 +11646,7 @@ export type Database = {
         Returns: string
       }
       compute_total_slots: { Args: { config: Json }; Returns: number }
+      confirm_invited_email: { Args: { p_token: string }; Returns: boolean }
       create_audit_log: {
         Args: {
           _action: string
@@ -10881,6 +11657,10 @@ export type Database = {
           _resource_id: string
           _severity?: string
         }
+        Returns: string
+      }
+      create_invoice_with_items: {
+        Args: { p_invoice: Json; p_items?: Json }
         Returns: string
       }
       create_organization_with_admin: {
@@ -10898,6 +11678,18 @@ export type Database = {
           p_slug: string
         }
         Returns: string
+      }
+      create_requisition_with_items: {
+        Args: { p_items?: Json; p_requisition: Json }
+        Returns: string
+      }
+      create_requisitions_bulk: {
+        Args: { p_batch: Json }
+        Returns: {
+          facility_id: string
+          requisition_id: string
+          requisition_number: string
+        }[]
       }
       create_workspace: {
         Args: {
@@ -10951,10 +11743,12 @@ export type Database = {
         }[]
       }
       generate_email_login_otp: { Args: { p_email: string }; Returns: Json }
+      generate_invoice_number: { Args: never; Returns: string }
       generate_mod4_otp: {
         Args: { p_email: string; p_workspace_id: string }
         Returns: string
       }
+      generate_requisition_number: { Args: never; Returns: string }
       get_active_drivers_with_positions: {
         Args: never
         Returns: {
@@ -11045,15 +11839,14 @@ export type Database = {
       get_cost_by_program: {
         Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
+          cost_per_delivery: number
           cost_per_item: number
           cost_per_km: number
-          programme: string
-          total_batches: number
+          program: string
           total_cost: number
-          total_distance_km: number
+          total_deliveries: number
           total_fuel_cost: number
-          total_items: number
-          total_operational_cost: number
+          total_maintenance_cost: number
         }[]
       }
       get_cost_kpis: {
@@ -11152,10 +11945,13 @@ export type Database = {
       get_driver_utilization: {
         Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
-          deliveries_per_week: number
+          avg_deliveries_per_week: number
+          avg_items_per_delivery: number
           driver_id: string
           driver_name: string
           total_deliveries: number
+          total_distance_km: number
+          total_items_delivered: number
           utilization_status: string
         }[]
       }
@@ -11198,17 +11994,20 @@ export type Database = {
       get_facility_coverage: {
         Args: {
           end_date?: string
-          programme?: string
+          p_program?: string
           start_date?: string
           workspace_id: string
         }
         Returns: {
-          avg_delivery_frequency_days: number
-          facility_id: string
-          facility_name: string
-          last_delivery_date: string
-          total_deliveries: number
-          total_items_received: number
+          coverage_pct: number
+          facilities_not_served: number
+          facilities_served: number
+          program: string
+          program_coverage_pct: number
+          program_facilities_served: number
+          program_total_facilities: number
+          total_facilities: number
+          unserved_facility_names: string[]
         }[]
       }
       get_facility_slot_demand: {
@@ -11273,13 +12072,13 @@ export type Database = {
       get_low_stock_alerts: {
         Args: { p_threshold_days?: number; workspace_id: string }
         Returns: {
-          alert_level: string
-          avg_daily_consumption: number
           current_quantity: number
-          days_remaining: number
+          days_supply_remaining: number
           facility_id: string
           facility_name: string
+          last_delivery_date: string
           product_name: string
+          zone: string
         }[]
       }
       get_map_data_in_view: {
@@ -11356,31 +12155,30 @@ export type Database = {
       get_program_performance: {
         Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
-          avg_completion_hours: number
+          avg_distance_per_delivery_km: number
           avg_items_per_delivery: number
-          on_time_rate: number
-          programme: string
+          on_time_deliveries: number
+          on_time_rate_pct: number
+          program: string
           total_deliveries: number
+          total_distance_km: number
           total_facilities_served: number
           total_items_delivered: number
         }[]
-      }
-      get_programme_category_id: {
-        Args: { programme_name: string }
-        Returns: string
       }
       get_route_efficiency: {
         Args: { end_date?: string; start_date?: string; workspace_id: string }
         Returns: {
           actual_distance_km: number
-          actual_duration_hours: number
+          actual_duration_min: number
           batch_id: string
+          batch_name: string
           distance_variance_pct: number
           duration_variance_pct: number
           efficiency_rating: string
           estimated_distance_km: number
-          estimated_duration_hours: number
-          scheduled_date: string
+          estimated_duration_min: number
+          vehicle_plate: string
         }[]
       }
       get_session_activity: {
@@ -12159,5 +12957,3 @@ export const Constants = {
     },
   },
 } as const
-A new version of Supabase CLI is available: v2.106.0 (currently installed v2.78.1)
-We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli

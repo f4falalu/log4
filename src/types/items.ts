@@ -36,12 +36,12 @@ export const ITEM_CATEGORIES: ItemCategory[] = [
   'Device',
 ];
 
-// Item programs — now DB-driven via programme_categories table.
-// Use useProgrammeCategories() hook to fetch values.
+// Item programs — now DB-driven via programs table.
+// Use usePrograms() hook to fetch values.
 // Kept as type alias for backward compatibility.
 export type ItemProgram = string;
 
-// @deprecated Use useProgrammeCategories() hook instead
+// @deprecated Use usePrograms() hook instead
 export const ITEM_PROGRAMS: readonly string[] = [] as const;
 
 export interface Item {

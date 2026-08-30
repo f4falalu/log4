@@ -45,7 +45,7 @@ export function PanelDrawer() {
               <DrawerTitle>{title}</DrawerTitle>
               <DrawerDescription>{description}</DrawerDescription>
             </div>
-            <Button variant="ghost" size="icon" onClick={closeDrawer}>
+            <Button aria-label="Close" variant="ghost" size="icon" onClick={closeDrawer}>
               <X className="h-4 w-4" />
             </Button>
           </div>
