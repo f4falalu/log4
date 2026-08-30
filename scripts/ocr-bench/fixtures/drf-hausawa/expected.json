@@ -1,0 +1,145 @@
+{
+  "id": "drf-hausawa",
+  "source": "DRF Hausawa PHC Tarauni — handwritten requisition note, unruled paper",
+  "notes": [
+    "Fully handwritten, no printed form and no table rules at all. Numbering is",
+    "inconsistent (mixed '1)', '3,', bare '16'), and items 24-26 are written up",
+    "There are 25 main-list lines even though the page numbering only reaches 23: the writer duplicated '1' and slipped elsewhere. Count lines, not numbers.",
+    "the RIGHT-HAND side of the page rather than continuing the main list.",
+    "Those three are marked offList: a model that reads only the obvious column",
+    "silently drops them, which is the failure mode this document exists to catch.",
+    "Item 2 is written '40 or 50' and item 6 '4 or 5 packet' — genuinely ambiguous",
+    "on the page. Ground truth takes the lower bound, matching what",
+    "src/lib/doc-extract/lines.ts does, and either reading should be accepted by a",
+    "human reviewer.",
+    "Items 11 and 9 carry a dose but no order quantity; quantity is null, and a",
+    "model returning 500 for 'Tabs Ciproxin 500mg' has made a dose-as-quantity",
+    "error, not a near miss."
+  ],
+  "items": [
+    {
+      "name": "ORS",
+      "quantity": 100
+    },
+    {
+      "name": "Inj Ceftriaxone",
+      "quantity": 40
+    },
+    {
+      "name": "Neurogesic Cream",
+      "quantity": 20
+    },
+    {
+      "name": "Water for Injection",
+      "quantity": 100
+    },
+    {
+      "name": "Sus Amoxil",
+      "quantity": 20
+    },
+    {
+      "name": "Caps Amoxil 500mg",
+      "quantity": 4,
+      "unit": "packet"
+    },
+    {
+      "name": "Tabs PCM",
+      "quantity": 2,
+      "unit": "tin"
+    },
+    {
+      "name": "Envelope",
+      "quantity": 10
+    },
+    {
+      "name": "Syr PCM",
+      "quantity": 20
+    },
+    {
+      "name": "Syr Vit C",
+      "quantity": 20
+    },
+    {
+      "name": "Sus Acipep",
+      "quantity": 10
+    },
+    {
+      "name": "Syr Piriton",
+      "quantity": 10
+    },
+    {
+      "name": "Tabs Ciproxin 500mg",
+      "quantity": null
+    },
+    {
+      "name": "Inj PCM",
+      "quantity": 10,
+      "unit": "packet"
+    },
+    {
+      "name": "Tabs Piriton",
+      "quantity": 1,
+      "unit": "tin"
+    },
+    {
+      "name": "Tabs Vit C",
+      "quantity": 1,
+      "unit": "tin"
+    },
+    {
+      "name": "Caps Maxiron",
+      "quantity": 10,
+      "unit": "packet"
+    },
+    {
+      "name": "IVF Ringer Lactate",
+      "quantity": 20
+    },
+    {
+      "name": "Syringe 5cc",
+      "quantity": 2
+    },
+    {
+      "name": "Syringe 2cc",
+      "quantity": 1
+    },
+    {
+      "name": "Syringe 10cc",
+      "quantity": 1
+    },
+    {
+      "name": "Tabs Amlodipine 5mg",
+      "quantity": 10,
+      "unit": "packet"
+    },
+    {
+      "name": "Tabs Losartan 50mg",
+      "quantity": 10,
+      "unit": "packet"
+    },
+    {
+      "name": "Caps Omeprazole",
+      "quantity": 10
+    },
+    {
+      "name": "Inj Hydrocortisone",
+      "quantity": 10
+    },
+    {
+      "name": "Chromic Cat Gut",
+      "quantity": 10,
+      "offList": true
+    },
+    {
+      "name": "Surgical glove",
+      "quantity": 1,
+      "unit": "pack",
+      "offList": true
+    },
+    {
+      "name": "IVF Normal Saline",
+      "quantity": 20,
+      "offList": true
+    }
+  ]
+}
