@@ -126,9 +126,9 @@ export function useEUCategories() {
 }
 
 /**
- * Hook to fetch RouteServe categories only
+ * Hook to fetch BIKO categories only
  */
-export function useRouteServeCategories() {
+export function useBIKOCategories() {
   return useVehicleCategories({ source: 'biko' });
 }
 

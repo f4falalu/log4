@@ -1,4 +1,4 @@
-# RouteServe - Comprehensive Fleet Management System
+# BIKO - Comprehensive Fleet Management System
 
 <div align="center">
 
@@ -15,7 +15,7 @@
 
 ## Overview
 
-RouteServe is a modern, comprehensive fleet management system designed to optimize logistics operations through intelligent workspace-based architecture. Built with cutting-edge web technologies, it provides real-time tracking, vehicle lifecycle management, payload optimization, and advanced analytics.
+BIKO is a modern, comprehensive fleet management system designed to optimize logistics operations through intelligent workspace-based architecture. Built with cutting-edge web technologies, it provides real-time tracking, vehicle lifecycle management, payload optimization, and advanced analytics.
 
 ### Key Features
 
@@ -31,7 +31,7 @@ RouteServe is a modern, comprehensive fleet management system designed to optimi
 
 ### Workspace-Based Design
 
-RouteServe organizes functionality into specialized workspaces, each tailored to specific operational needs:
+BIKO organizes functionality into specialized workspaces, each tailored to specific operational needs:
 
 #### **FleetOps** 
 *Fleet Operations & Management*

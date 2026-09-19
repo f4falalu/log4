@@ -59,8 +59,8 @@ serve(async (req) => {
     }
 
     const appUrl = target_app === 'mod4'
-      ? (Deno.env.get('MOD4_URL') ?? 'https://mod4.netlify.app')
-      : (Deno.env.get('APP_URL') ?? 'https://routeserve.netlify.app');
+      ? (Deno.env.get('MOD4_URL') ?? 'https://driverbiko.netlify.app')
+      : (Deno.env.get('APP_URL') ?? 'https://appbiko.netlify.app');
 
     // Encode UUID to compact base64url so the invite URL doesn't expose a raw UUID
     const encodedToken = uuidToBase64Url(invitation_token);
@@ -71,7 +71,7 @@ serve(async (req) => {
       redirectTo,
       data: {
         invitation_token,
-        workspace_name: workspace_name || 'RouteServe',
+        workspace_name: workspace_name || 'BIKO',
         invited_by: caller.email,
       },
     });

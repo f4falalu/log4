@@ -121,7 +121,7 @@ export default function ProfileCompletionPage() {
       });
 
       toast.success('Profile completed!', {
-        description: `Welcome to ${invitationContext.workspaceName || 'RouteServe'}`,
+        description: `Welcome to ${invitationContext.workspaceName || 'BIKO'}`,
       });
 
       // Redirect based on role

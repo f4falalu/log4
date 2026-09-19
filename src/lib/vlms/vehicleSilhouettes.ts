@@ -43,7 +43,7 @@ export const VEHICLE_SILHOUETTES: Record<string, VehicleSilhouetteInfo> = {
     fallbackIcon: 'truck',
   },
 
-  // RouteServe Shortcuts
+  // BIKO Shortcuts
   BIKO_MINIVAN: {
     path: '/assets/vehicles/silhouettes/BIKO_MINIVAN.webp',
     fallbackIcon: 'van',

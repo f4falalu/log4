@@ -94,7 +94,7 @@ function stopMarkerHtml(stop: MirrorStop): string {
  * mirrors the driver app's navigation: the batch route line, facility stops (with
  * completed/current/pending status) and a camera that follows the live position.
  *
- * This is specific to the Mod4 dispatcher and is independent of the RouteServe
+ * This is specific to the Mod4 dispatcher and is independent of the BIKO
  * `map/live` system.
  */
 export function DispatcherMap({

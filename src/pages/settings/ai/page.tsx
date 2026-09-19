@@ -1,7 +1,7 @@
 /**
  * Settings → AI Configuration
  *
- * Selects the AI provider and model used by RouteServe's AI features, and toggles
+ * Selects the AI provider and model used by BIKO's AI features, and toggles
  * those features on or off per workspace.
  *
  * There is no API key field here by design. Provider keys live only in the edge
@@ -167,7 +167,7 @@ export default function SettingsAiPage() {
       <div className="mb-6">
         <h2 className="text-lg font-semibold">AI Configuration</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Choose which AI provider and model power RouteServe's AI features, and control
+          Choose which AI provider and model power BIKO's AI features, and control
           which features are available in this workspace.
         </p>
       </div>

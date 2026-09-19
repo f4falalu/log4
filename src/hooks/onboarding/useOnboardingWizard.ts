@@ -311,7 +311,7 @@ export function useOnboardingWizard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['onboarding-status'] });
       queryClient.invalidateQueries({ queryKey: ['user-role'] });
-      toast.success('Welcome to RouteServe!', {
+      toast.success('Welcome to BIKO!', {
         description: 'Your workspace is ready.',
       });
       navigate('/fleetops');

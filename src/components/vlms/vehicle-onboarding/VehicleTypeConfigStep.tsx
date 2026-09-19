@@ -954,7 +954,7 @@ function InteriorPanel() {
 
 /** Device families we can accept a feed from. `biko_native` is the driver app. */
 const TRACKER_PROVIDERS = [
-  { value: 'biko_native', label: 'RouteServe Native (driver app)' },
+  { value: 'biko_native', label: 'BIKO Native (driver app)' },
   { value: 'teltonika', label: 'Teltonika' },
   { value: 'queclink', label: 'Queclink' },
   { value: 'ruptela', label: 'Ruptela' },

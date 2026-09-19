@@ -8,7 +8,7 @@
  * in the Mod4 app's Route screen.
  *
  * NOTE: This is intentionally self-contained to the Mod4 dispatcher. It does NOT
- * depend on the RouteServe `map/live` system (useLiveTracking / liveMapStore / maps-v3).
+ * depend on the BIKO `map/live` system (useLiveTracking / liveMapStore / maps-v3).
  */
 
 import { useEffect, useMemo } from 'react';

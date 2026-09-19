@@ -385,7 +385,7 @@ export function isEUCategory(category: VehicleCategory): boolean {
   return category.source === 'eu';
 }
 
-export function isRouteServeCategory(category: VehicleCategory): boolean {
+export function isBIKOCategory(category: VehicleCategory): boolean {
   return category.source === 'biko';
 }
 
@@ -405,7 +405,7 @@ export const ONBOARDING_STEPS: OnboardingStepConfig[] = [
   {
     id: 'category',
     title: 'Select Vehicle Category',
-    description: 'Choose the vehicle classification (EU or RouteServe)',
+    description: 'Choose the vehicle classification (EU or BIKO)',
     icon: 'LayoutGrid',
   },
   {

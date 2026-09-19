@@ -28,7 +28,7 @@ export async function assertSandboxWorkspace(page: Page): Promise<void> {
   ).not.toBe('');
 
   const active = await page.evaluate(() =>
-    localStorage.getItem('routeserve_active_workspace_id'),
+    localStorage.getItem('biko_active_workspace_id'),
   );
 
   expect(

@@ -1,5 +1,5 @@
 /**
- * RouteServe Design System - Color Token Mapping Utility
+ * BIKO Design System - Color Token Mapping Utility
  *
  * This utility provides semantic color mappings to replace hardcoded Tailwind colors
  * throughout the application. All status, priority, and state-based colors should

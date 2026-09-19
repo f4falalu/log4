@@ -1,11 +1,11 @@
-project_id = "nksxyuuyklokpsuqwicl"
+project_id = "cenugzabuzglswikoewy"
 
 [auth.email.template.invite]
-subject = "You've been invited to RouteServe"
+subject = "You've been invited to BIKO"
 content_path = "./supabase/templates/invite.html"
 
 [auth.email.template.recovery]
-subject = "Reset your RouteServe password"
+subject = "Reset your BIKO password"
 content_path = "./supabase/templates/recovery.html"
 
 [functions.send-email-login-otp]

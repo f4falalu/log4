@@ -45,7 +45,7 @@ import {
 
 /**
  * ------------------------------------------------------------------
- * ROUTESERVE MAP SYSTEM - CANONICAL ICON REGISTRY
+ * BIKO MAP SYSTEM - CANONICAL ICON REGISTRY
  * ------------------------------------------------------------------
  *
  * GOVERNANCE RULES (STRICTLY ENFORCED):

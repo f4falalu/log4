@@ -77,7 +77,7 @@ export default function TemplateStep({ wizard }: TemplateStepProps) {
         <p className="text-zinc-400">
           This sets the operational foundation of your workspace &mdash; how demand is
           planned, how deliveries are grouped, and which metrics lead your dashboard.
-          You can change it later, but it shapes how RouteServe works day to day.
+          You can change it later, but it shapes how BIKO works day to day.
         </p>
       </div>
 

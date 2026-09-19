@@ -430,7 +430,7 @@ export function getTimeUntilExpiry(expiresAt: string): string {
 }
 
 /**
- * Build invitation URL (main RouteServe app)
+ * Build invitation URL (main BIKO app)
  */
 export function buildInvitationUrl(token: string): string {
   const baseUrl = window.location.origin;

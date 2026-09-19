@@ -7,7 +7,7 @@
 --   Central" is only meaningful relative to a period, and the headline iLMD
 --   metric -- Trips / Facility / Cycle -- needs a denominator.
 --
---   Nothing in RouteServe expressed this. `planning_window_start/end` exists
+--   Nothing in BIKO expressed this. `planning_window_start/end` exists
 --   but is PER BATCH, so different batches carry different windows and cannot
 --   be grouped into a shared period. `recurring_schedules` describes recurrence
 --   for one schedule, not a workspace-wide cycle. And `dispatch_cutoff` existed
