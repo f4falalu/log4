@@ -1,11 +1,12 @@
 name: Scheduled Backup to OneDrive
 
 on:
-  schedule:
-    # Daily backup: DB + storage at 02:00 UTC
-    - cron: '0 2 * * *'
-    # Weekly full snapshot: Sunday at 03:00 UTC
-    - cron: '0 3 * * 0'
+  # DISABLED: OneDrive backup not yet active — re-enable schedules when ready
+  # schedule:
+  #   # Daily backup: DB + storage at 02:00 UTC
+  #   - cron: '0 2 * * *'
+  #   # Weekly full snapshot: Sunday at 03:00 UTC
+  #   - cron: '0 3 * * 0'
   workflow_dispatch:
     inputs:
       mode:
